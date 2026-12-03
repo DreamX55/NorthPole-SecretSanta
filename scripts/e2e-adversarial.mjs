@@ -1,0 +1,314 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const PORT = 3101;
+const BASE_URL = `http://127.0.0.1:${PORT}`;
+const SANDBOX_DB_PATH = join(process.cwd(), ".local-sandbox", "db.json");
+
+let serverProcess = null;
+let previousDbBackup = null;
+
+async function waitForServer(timeoutMs = 15000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(`${BASE_URL}/login`);
+      if (res.ok) return;
+    } catch {
+      // Server still booting
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error("Timed out waiting for Next.js test server.");
+}
+
+async function apiRequest(path, { method = "GET", body, cookie } = {}) {
+  const headers = {};
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (cookie) {
+    headers["Cookie"] = cookie;
+  }
+
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
+    redirect: "manual",
+  });
+
+  const setCookie = res.headers.get("set-cookie");
+  const text = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // HTML or non-JSON response
+  }
+  return { status: res.status, headers: res.headers, setCookie, text, json };
+}
+
+function extractSandboxCookie(setCookieHeader) {
+  assert.ok(setCookieHeader, "Expected Set-Cookie header");
+  const match = setCookieHeader.match(/santa_sandbox_uid=([^;]+)/);
+  assert.ok(match, "Expected santa_sandbox_uid cookie");
+  return `santa_sandbox_uid=${match[1]}`;
+}
+
+async function loginDummy(email, fullName) {
+  const res = await apiRequest("/api/sandbox/login", {
+    method: "POST",
+    body: { email, fullName },
+  });
+  assert.equal(res.status, 200, `Login failed for ${email}: ${res.text}`);
+  return {
+    cookie: extractSandboxCookie(res.setCookie),
+    user: res.json.user,
+  };
+}
+
+async function runTests() {
+  if (existsSync(SANDBOX_DB_PATH)) {
+    previousDbBackup = readFileSync(SANDBOX_DB_PATH, "utf8");
+  }
+
+  serverProcess = spawn("npx", ["next", "start", "-p", String(PORT)], {
+    env: { ...process.env, LOCAL_SANDBOX_MODE: "true" },
+    stdio: "ignore",
+  });
+
+  await waitForServer();
+
+  // 1. Reset sandbox DB
+  const resetRes = await apiRequest("/api/sandbox/reset", { method: "POST" });
+  assert.equal(resetRes.status, 200);
+
+  // 2. Unauthenticated access blocked across all protected APIs
+  assert.equal((await apiRequest("/api/groups", { method: "POST", body: { name: "Test" } })).status, 401);
+  assert.equal((await apiRequest("/api/groups/fake/join", { method: "POST", body: { displayName: "A" } })).status, 401);
+  assert.equal((await apiRequest("/api/groups/fake/exclusions", { method: "POST", body: {} })).status, 401);
+  assert.equal((await apiRequest("/api/groups/fake/start", { method: "POST" })).status, 401);
+  assert.equal((await apiRequest("/api/groups/fake/reveal", { method: "POST" })).status, 401);
+  console.log("PASS 1: Unauthenticated requests return 401 across all protected API routes.");
+
+  // 3. Invalid dummy login emails rejected
+  assert.equal((await apiRequest("/api/sandbox/login", { method: "POST", body: { email: "" } })).status, 400);
+  assert.equal((await apiRequest("/api/sandbox/login", { method: "POST", body: { email: "not-an-email" } })).status, 400);
+  assert.equal((await apiRequest("/api/sandbox/login", { method: "POST", body: "bad-json" })).status, 400);
+  console.log("PASS 2: Invalid login payloads and malformed JSON return 400.");
+
+  // 4. Sign in 5 distinct dummy accounts
+  const host = await loginDummy("qa.host@gmail.com", "QA Host");
+  const alice = await loginDummy("qa.alice@gmail.com", "QA Alice");
+  const bob = await loginDummy("qa.bob@gmail.com", "QA Bob");
+  const charlie = await loginDummy("qa.charlie@gmail.com", "QA Charlie");
+  const outsider = await loginDummy("qa.eve@gmail.com", "QA Eve");
+
+  // 5. Group creation edge cases
+  assert.equal((await apiRequest("/api/groups", { method: "POST", cookie: host.cookie, body: { name: "A" } })).status, 400);
+  assert.equal((await apiRequest("/api/groups", { method: "POST", cookie: host.cookie, body: { name: "X".repeat(81) } })).status, 400);
+
+  const createRes = await apiRequest("/api/groups", {
+    method: "POST",
+    cookie: host.cookie,
+    body: {
+      name: "QA E2E Group",
+      description: "<script>alert('xss')</script>",
+      budget: "₹500",
+      hostDisplayName: "QA Host",
+      hostWishlist: "Coffee",
+    },
+  });
+  assert.equal(createRes.status, 201);
+  const group = createRes.json.group;
+  console.log("PASS 3: Group creation validation & XSS-safe storage verified.");
+
+  // 6. Cannot start with only 1 member
+  const singleStart = await apiRequest(`/api/groups/${group.id}/start`, {
+    method: "POST",
+    cookie: host.cookie,
+  });
+  assert.equal(singleStart.status, 400);
+
+  // 7. Friends join + empty displayName rejected + nonexistent group returns 404
+  assert.equal(
+    (await apiRequest(`/api/groups/nonexistent-id/join`, { method: "POST", cookie: alice.cookie, body: { displayName: "Alice" } })).status,
+    404
+  );
+  assert.equal(
+    (await apiRequest(`/api/groups/${group.id}/join`, { method: "POST", cookie: alice.cookie, body: { displayName: "   " } })).status,
+    400
+  );
+
+  for (const [player, note] of [
+    [alice, "Books"],
+    [bob, "Tea"],
+    [charlie, "Chocolate"],
+  ]) {
+    const joinRes = await apiRequest(`/api/groups/${group.id}/join`, {
+      method: "POST",
+      cookie: player.cookie,
+      body: { displayName: player.user.full_name, wishlistNote: note },
+    });
+    assert.equal(joinRes.status, 201);
+  }
+  console.log("PASS 4: Join validation, 404 handling, and multi-member join verified.");
+
+  // 8. Non-host cannot manage exclusions or start draw
+  assert.equal(
+    (
+      await apiRequest(`/api/groups/${group.id}/exclusions`, {
+        method: "POST",
+        cookie: alice.cookie,
+        body: { giverId: alice.user.id, blockedReceiverId: bob.user.id, mutual: true },
+      })
+    ).status,
+    403
+  );
+  assert.equal(
+    (await apiRequest(`/api/groups/${group.id}/start`, { method: "POST", cookie: alice.cookie })).status,
+    403
+  );
+  console.log("PASS 5: Non-host exclusion/start attempts blocked with 403.");
+
+  // 9. Self-exclusion & non-member exclusion rejected
+  assert.equal(
+    (
+      await apiRequest(`/api/groups/${group.id}/exclusions`, {
+        method: "POST",
+        cookie: host.cookie,
+        body: { giverId: alice.user.id, blockedReceiverId: alice.user.id, mutual: false },
+      })
+    ).status,
+    400
+  );
+  assert.equal(
+    (
+      await apiRequest(`/api/groups/${group.id}/exclusions`, {
+        method: "POST",
+        cookie: host.cookie,
+        body: { giverId: alice.user.id, blockedReceiverId: outsider.user.id, mutual: false },
+      })
+    ).status,
+    400
+  );
+
+  // 10. Impossible exclusions fail cleanly without locking lobby
+  const e1 = await apiRequest(`/api/groups/${group.id}/exclusions`, {
+    method: "POST",
+    cookie: host.cookie,
+    body: { giverId: alice.user.id, blockedReceiverId: bob.user.id, mutual: false },
+  });
+  const e2 = await apiRequest(`/api/groups/${group.id}/exclusions`, {
+    method: "POST",
+    cookie: host.cookie,
+    body: { giverId: alice.user.id, blockedReceiverId: charlie.user.id, mutual: false },
+  });
+  const e3 = await apiRequest(`/api/groups/${group.id}/exclusions`, {
+    method: "POST",
+    cookie: host.cookie,
+    body: { giverId: alice.user.id, blockedReceiverId: host.user.id, mutual: false },
+  });
+  assert.equal(e1.status, 201);
+  assert.equal(e2.status, 201);
+  assert.equal(e3.status, 201);
+
+  const impossibleStart = await apiRequest(`/api/groups/${group.id}/start`, {
+    method: "POST",
+    cookie: host.cookie,
+  });
+  assert.equal(impossibleStart.status, 400);
+
+  // Clean up impossible rules, add Bob -> Alice so Alice <-> Bob are mutually blocked
+  await apiRequest(
+    `/api/groups/${group.id}/exclusions?exclusionId=${e2.json.exclusions[0].id}`,
+    { method: "DELETE", cookie: host.cookie }
+  );
+  await apiRequest(
+    `/api/groups/${group.id}/exclusions?exclusionId=${e3.json.exclusions[0].id}`,
+    { method: "DELETE", cookie: host.cookie }
+  );
+  await apiRequest(`/api/groups/${group.id}/exclusions`, {
+    method: "POST",
+    cookie: host.cookie,
+    body: { giverId: bob.user.id, blockedReceiverId: alice.user.id, mutual: false },
+  });
+  console.log("PASS 6: Impossible exclusions detected cleanly without corrupting lobby.");
+
+  // 11. Host starts Secret Santa
+  const startRes = await apiRequest(`/api/groups/${group.id}/start`, {
+    method: "POST",
+    cookie: host.cookie,
+  });
+  assert.equal(startRes.status, 200);
+  assert.equal(startRes.json.assignedCount, 4);
+
+  // 12. Double-start blocked
+  const doubleStart = await apiRequest(`/api/groups/${group.id}/start`, {
+    method: "POST",
+    cookie: host.cookie,
+  });
+  assert.equal(doubleStart.status, 409);
+
+  // 13. Late join by outsider blocked with 409, existing wishlist update allowed with 200
+  const lateJoin = await apiRequest(`/api/groups/${group.id}/join`, {
+    method: "POST",
+    cookie: outsider.cookie,
+    body: { displayName: "Eve", wishlistNote: "" },
+  });
+  assert.equal(lateJoin.status, 409);
+
+  const lateWishlist = await apiRequest(`/api/groups/${group.id}/join`, {
+    method: "POST",
+    cookie: alice.cookie,
+    body: { displayName: "QA Alice", wishlistNote: "Updated: Earl Grey" },
+  });
+  assert.equal(lateWishlist.status, 200);
+
+  // 14. Exclusions locked after start
+  const lateExcl = await apiRequest(`/api/groups/${group.id}/exclusions`, {
+    method: "POST",
+    cookie: host.cookie,
+    body: { giverId: charlie.user.id, blockedReceiverId: host.user.id, mutual: true },
+  });
+  assert.equal(lateExcl.status, 409);
+  console.log("PASS 7: Lobby lock, double-start guard, and post-start exclusion lock verified.");
+
+  // 15. SSR HTML check: outsider redirected to /join, Alice sees ONLY her match (not raw script injection)
+  const outsiderPage = await apiRequest(`/groups/${group.id}`, { cookie: outsider.cookie });
+  assert.equal(outsiderPage.status, 307);
+
+  const alicePage = await apiRequest(`/groups/${group.id}`, { cookie: alice.cookie });
+  assert.equal(alicePage.status, 200);
+  assert.equal(alicePage.text.includes("<script>alert('xss')</script>"), false);
+
+  const revealRes = await apiRequest(`/api/groups/${group.id}/reveal`, {
+    method: "POST",
+    cookie: alice.cookie,
+  });
+  assert.equal(revealRes.status, 200);
+  assert.ok(revealRes.json.revealedAt);
+  console.log("PASS 8: HTML XSS escaping, outsider redirect, and match reveal verified.");
+}
+
+runTests()
+  .then(() => {
+    console.log("ALL 8 E2E ADVERSARIAL CHECKS PASSED.");
+  })
+  .catch((err) => {
+    console.error("E2E ADVERSARIAL TEST FAILED:", err);
+    process.exitCode = 1;
+  })
+  .finally(() => {
+    if (serverProcess) {
+      serverProcess.kill("SIGTERM");
+    }
+    if (previousDbBackup !== null) {
+      writeFileSync(SANDBOX_DB_PATH, previousDbBackup, "utf8");
+    } else if (existsSync(SANDBOX_DB_PATH)) {
+      rmSync(SANDBOX_DB_PATH, { force: true });
+    }
+  });

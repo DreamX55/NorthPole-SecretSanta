@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+:root {
+  --bg-evergreen: #091e16;
+  --bg-pine: #113124;
+  --bg-cream: #fcf9f2;
+  --text-cream: #fcf9f2;
+  --text-ink: #112a1f;
+  --accent-cranberry: #b91c1c;
+  --accent-cranberry-hover: #991b1b;
+  --accent-gold: #f59e0b;
+  --border-gold: rgba(245, 158, 11, 0.28);
+}
+
+html {
+  background-color: var(--bg-evergreen);
+  color: var(--text-cream);
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(185, 28, 28, 0.16), transparent 36%),
+    radial-gradient(circle at 85% 15%, rgba(245, 158, 11, 0.14), transparent 34%),
+    radial-gradient(circle at 50% 100%, rgba(22, 101, 52, 0.25), transparent 50%);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  font-size: max(1rem, 1em);
+}
+
+:where(a:any-link, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #fcd34d;
+  outline-offset: 2px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(5, 16, 11, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes snowfall-drift {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.75;
+  }
+  90% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(24px, 105vh, 0);
+    opacity: 0;
+  }
+}
+
+.snowflake {
+  position: fixed;
+  top: 0;
+  border-radius: 9999px;
+  background: rgba(252, 249, 242, 0.75);
+  pointer-events: none;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .snowflake-animate {
+    animation-name: snowfall-drift;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+}

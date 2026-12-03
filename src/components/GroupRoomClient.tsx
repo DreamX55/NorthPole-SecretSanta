@@ -1,0 +1,673 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Ban,
+  Calendar,
+  Coins,
+  Crown,
+  Play,
+  RefreshCw,
+  ShieldAlert,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import type {
+  GroupExclusion,
+  GroupMember,
+  RevealedMatch,
+  SecretSantaGroup,
+} from "@/lib/types";
+import { CopyInviteCard } from "./CopyInviteCard";
+import { GiftRevealCard } from "./GiftRevealCard";
+
+interface GroupRoomClientProps {
+  group: SecretSantaGroup;
+  members: GroupMember[];
+  exclusions: GroupExclusion[];
+  currentUserId: string;
+  myMatch: RevealedMatch | null;
+  isSandbox: boolean;
+}
+
+export function GroupRoomClient({
+  group,
+  members,
+  exclusions,
+  currentUserId,
+  myMatch,
+  isSandbox,
+}: GroupRoomClientProps) {
+  const router = useRouter();
+  const isHost = group.host_id === currentUserId;
+  const currentMember = members.find((m) => m.user_id === currentUserId);
+
+  const [wishlistNote, setWishlistNote] = useState(
+    currentMember?.wishlist_note ?? ""
+  );
+  const [displayName, setDisplayName] = useState(
+    currentMember?.display_name ?? ""
+  );
+  const [savingWishlist, setSavingWishlist] = useState(false);
+
+  const [giverId, setGiverId] = useState(members[0]?.user_id ?? "");
+  const [blockedReceiverId, setBlockedReceiverId] = useState(
+    members[1]?.user_id ?? ""
+  );
+  const [mutualExclusion, setMutualExclusion] = useState(true);
+  const [savingExclusion, setSavingExclusion] = useState(false);
+
+  const [starting, setStarting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const startDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (isSandbox) {
+      return undefined;
+    }
+
+    try {
+      const supabase = createBrowserSupabaseClient();
+      const channel = supabase
+        .channel(`room-${group.id}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "group_members",
+            filter: `group_id=eq.${group.id}`,
+          },
+          () => {
+            router.refresh();
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "groups",
+            filter: `id=eq.${group.id}`,
+          },
+          () => {
+            router.refresh();
+          }
+        )
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    } catch {
+      return undefined;
+    }
+  }, [group.id, isSandbox, router]);
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    router.refresh();
+    window.setTimeout(() => setRefreshing(false), 600);
+  }
+
+  async function handleSaveWishlist(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!displayName.trim()) {
+      setErrorMessage("Display name cannot be empty.");
+      return;
+    }
+
+    setSavingWishlist(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    try {
+      const response = await fetch(`/api/groups/${group.id}/join`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          displayName: displayName.trim(),
+          wishlistNote: wishlistNote.trim(),
+        }),
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setErrorMessage(payload.error ?? "Could not save your wishlist.");
+      } else {
+        setStatusMessage("Your gift hint and display name were saved.");
+        router.refresh();
+      }
+    } catch {
+      setErrorMessage("Network error while saving your wishlist.");
+    } finally {
+      setSavingWishlist(false);
+    }
+  }
+
+  async function handleAddExclusion(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!giverId || !blockedReceiverId || giverId === blockedReceiverId) {
+      setErrorMessage("Select two different members to add an exclusion pair.");
+      return;
+    }
+
+    setSavingExclusion(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    try {
+      const response = await fetch(`/api/groups/${group.id}/exclusions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          giverId,
+          blockedReceiverId,
+          mutual: mutualExclusion,
+        }),
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setErrorMessage(payload.error ?? "Could not add exclusion rule.");
+      } else {
+        setStatusMessage("Exclusion pair saved.");
+        router.refresh();
+      }
+    } catch {
+      setErrorMessage("Network error while saving exclusion rule.");
+    } finally {
+      setSavingExclusion(false);
+    }
+  }
+
+  async function handleDeleteExclusion(exclusionId: string) {
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    try {
+      const response = await fetch(
+        `/api/groups/${group.id}/exclusions?exclusionId=${encodeURIComponent(
+          exclusionId
+        )}`,
+        { method: "DELETE" }
+      );
+      if (response.ok) {
+        setStatusMessage("Exclusion rule removed.");
+        router.refresh();
+      }
+    } catch {
+      setErrorMessage("Network error while removing exclusion rule.");
+    }
+  }
+
+  async function handleConfirmStart() {
+    setStarting(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    try {
+      const response = await fetch(`/api/groups/${group.id}/start`, {
+        method: "POST",
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setErrorMessage(payload.error ?? "Failed to start Secret Santa.");
+        startDialogRef.current?.close();
+        setStarting(false);
+        return;
+      }
+
+      startDialogRef.current?.close();
+      router.refresh();
+    } catch {
+      setErrorMessage("Network error while starting Secret Santa.");
+      startDialogRef.current?.close();
+      setStarting(false);
+    }
+  }
+
+  const memberNameById = new Map(
+    members.map((m) => [m.user_id, m.display_name])
+  );
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-3xl border border-amber-300/25 bg-[#0f2b20]/90 p-6 shadow-xl sm:p-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold uppercase ${
+                  group.status === "started"
+                    ? "bg-emerald-400/20 text-emerald-200 ring-1 ring-emerald-400/40"
+                    : "bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/40"
+                }`}
+              >
+                {group.status === "started" ? "Draw Complete" : "Waiting in Lobby"}
+              </span>
+              {isHost && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-red-700/80 px-3 py-1 text-xs font-bold text-amber-100">
+                  <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>You Are Host</span>
+                </span>
+              )}
+            </div>
+
+            <h1 className="font-display mt-3 text-3xl font-bold text-[#fcf9f2] sm:text-4xl">
+              {group.name}
+            </h1>
+
+            {group.description && (
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-amber-100/80">
+                {group.description}
+              </p>
+            )}
+
+            <div className="mt-4 flex flex-wrap gap-3 text-xs font-medium text-amber-100/85">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/25 px-3 py-1.5">
+                <Users className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                {members.length} {members.length === 1 ? "player" : "players"} joined
+              </span>
+              {group.budget && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/25 px-3 py-1.5">
+                  <Coins className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  Budget: {group.budget}
+                </span>
+              )}
+              {group.exchange_date && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/25 px-3 py-1.5">
+                  <Calendar className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  Exchange: {group.exchange_date}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-amber-200/30 bg-[#153a2b] px-4 py-2 text-xs font-semibold text-amber-100 transition-colors hover:bg-[#1c4b38]"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            <span>Refresh Room</span>
+          </button>
+        </div>
+      </section>
+
+      {errorMessage && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-400/45 bg-red-950/80 px-4 py-3 text-sm text-red-100"
+        >
+          {errorMessage}
+        </div>
+      )}
+
+      {statusMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-emerald-400/40 bg-emerald-950/80 px-4 py-3 text-sm text-emerald-100"
+        >
+          {statusMessage}
+        </div>
+      )}
+
+      {group.status === "started" && myMatch ? (
+        <GiftRevealCard
+          groupId={group.id}
+          groupName={group.name}
+          budget={group.budget}
+          match={myMatch}
+        />
+      ) : (
+        <CopyInviteCard groupName={group.name} inviteCode={group.invite_code} />
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section
+          aria-labelledby="members-heading"
+          className="rounded-2xl border border-amber-300/20 bg-[#102e22]/90 p-5 shadow-lg sm:p-6"
+        >
+          <h2 id="members-heading" className="font-display text-xl font-bold text-[#fcf9f2]">
+            Players in This Room ({members.length})
+          </h2>
+          <p className="mt-1 text-xs text-amber-100/75">
+            {group.status === "lobby"
+              ? "Waiting for everyone to sign in with Google before the host starts the draw."
+              : "Pairings are sealed. Only you can view who you are buying for."}
+          </p>
+
+          <ul className="mt-4 space-y-2.5">
+            {members.map((member) => {
+              const memberIsHost = member.user_id === group.host_id;
+              const isSelf = member.user_id === currentUserId;
+              return (
+                <li
+                  key={member.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-amber-200/15 bg-[#0a2118] px-3.5 py-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    {member.profile?.avatar_url ? (
+                      <Image
+                        src={member.profile.avatar_url}
+                        alt=""
+                        width={36}
+                        height={36}
+                        className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-amber-300/35"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-700/80 text-sm font-bold text-amber-100"
+                      >
+                        {member.display_name.charAt(0).toUpperCase()}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#fcf9f2]">
+                        {member.display_name}{" "}
+                        {isSelf && (
+                          <span className="text-xs font-normal text-amber-300">
+                            (You)
+                          </span>
+                        )}
+                      </p>
+                      {member.wishlist_note ? (
+                        <p className="truncate text-xs text-emerald-200/80">
+                          Wishlist added
+                        </p>
+                      ) : (
+                        <p className="text-xs text-amber-100/50">
+                          No wishlist note yet
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {memberIsHost && (
+                    <span className="shrink-0 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-semibold text-amber-300">
+                      Host
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section
+          aria-labelledby="wishlist-heading"
+          className="rounded-2xl border border-amber-300/20 bg-[#102e22]/90 p-5 shadow-lg sm:p-6"
+        >
+          <h2 id="wishlist-heading" className="font-display text-xl font-bold text-[#fcf9f2]">
+            Your Gift Hint
+          </h2>
+          <p className="mt-1 text-xs text-amber-100/75">
+            Help your Secret Santa choose a gift you will enjoy.
+          </p>
+
+          <form onSubmit={handleSaveWishlist} className="mt-4 space-y-4">
+            <div>
+              <label
+                htmlFor="room-display-name"
+                className="block text-sm font-semibold text-amber-100"
+              >
+                Display Name
+              </label>
+              <input
+                id="room-display-name"
+                type="text"
+                required
+                maxLength={60}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="mt-1.5 min-h-12 w-full rounded-xl border border-amber-300/30 bg-[#0a2118] px-3.5 py-2 text-[#fcf9f2]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="room-wishlist-note"
+                className="block text-sm font-semibold text-amber-100"
+              >
+                Wishlist &amp; Preferences
+              </label>
+              <textarea
+                id="room-wishlist-note"
+                rows={3}
+                maxLength={400}
+                value={wishlistNote}
+                onChange={(e) => setWishlistNote(e.target.value)}
+                placeholder="e.g. Board games, scented candles, size L hoodies, no nuts"
+                className="mt-1.5 w-full rounded-xl border border-amber-300/30 bg-[#0a2118] px-3.5 py-2.5 text-[#fcf9f2] placeholder:text-amber-100/40"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingWishlist}
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-amber-300/40 bg-[#173f2f] px-5 py-2.5 text-sm font-bold text-amber-100 transition-colors hover:bg-[#1f533e] disabled:opacity-65"
+            >
+              {savingWishlist ? "Saving…" : "Save Gift Hint"}
+            </button>
+          </form>
+        </section>
+      </div>
+
+      {isHost && group.status === "lobby" && (
+        <section
+          aria-labelledby="host-controls-heading"
+          className="rounded-3xl border border-amber-400/35 bg-[#123326]/95 p-5 shadow-xl sm:p-7"
+        >
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2
+                id="host-controls-heading"
+                className="font-display text-2xl font-bold text-[#fcf9f2]"
+              >
+                Host Controls
+              </h2>
+              <p className="mt-1 text-sm text-amber-100/80">
+                Optionally block specific pairs (like siblings or couples) before starting the draw.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-6 grid gap-6 lg:grid-cols-5">
+            <div className="space-y-4 lg:col-span-3">
+              <h3 className="flex items-center gap-2 text-sm font-bold tracking-wide text-amber-300 uppercase">
+                <Ban className="h-4 w-4" aria-hidden="true" />
+                <span>Exclusion Pairs ({exclusions.length})</span>
+              </h3>
+
+              {members.length >= 2 ? (
+                <form
+                  onSubmit={handleAddExclusion}
+                  className="grid gap-3 rounded-2xl border border-amber-300/20 bg-[#0a2118] p-4 sm:grid-cols-2"
+                >
+                  <div>
+                    <label
+                      htmlFor="excl-giver"
+                      className="block text-xs font-semibold text-amber-100"
+                    >
+                      Person A
+                    </label>
+                    <select
+                      id="excl-giver"
+                      value={giverId}
+                      onChange={(e) => setGiverId(e.target.value)}
+                      className="mt-1 min-h-12 w-full rounded-xl border border-amber-300/30 bg-[#102e22] px-3 py-2 text-sm text-[#fcf9f2]"
+                    >
+                      {members.map((m) => (
+                        <option key={m.user_id} value={m.user_id}>
+                          {m.display_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="excl-receiver"
+                      className="block text-xs font-semibold text-amber-100"
+                    >
+                      Cannot Draw Person B
+                    </label>
+                    <select
+                      id="excl-receiver"
+                      value={blockedReceiverId}
+                      onChange={(e) => setBlockedReceiverId(e.target.value)}
+                      className="mt-1 min-h-12 w-full rounded-xl border border-amber-300/30 bg-[#102e22] px-3 py-2 text-sm text-[#fcf9f2]"
+                    >
+                      {members.map((m) => (
+                        <option key={m.user_id} value={m.user_id}>
+                          {m.display_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 sm:col-span-2">
+                    <input
+                      id="excl-mutual"
+                      type="checkbox"
+                      checked={mutualExclusion}
+                      onChange={(e) => setMutualExclusion(e.target.checked)}
+                      className="h-5 w-5 rounded accent-amber-500"
+                    />
+                    <label
+                      htmlFor="excl-mutual"
+                      className="text-xs font-medium text-amber-100"
+                    >
+                      Block both ways (neither can draw the other)
+                    </label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={savingExclusion}
+                    className="inline-flex min-h-12 items-center justify-center rounded-xl border border-amber-300/35 bg-[#173f2f] px-4 py-2 text-sm font-bold text-amber-100 transition-colors hover:bg-[#1f533e] sm:col-span-2"
+                  >
+                    {savingExclusion ? "Adding…" : "Add Exclusion Rule"}
+                  </button>
+                </form>
+              ) : (
+                <p className="text-xs text-amber-100/70">
+                  Wait for at least 2 members to join before adding exclusion pairs.
+                </p>
+              )}
+
+              {exclusions.length > 0 && (
+                <ul className="space-y-2">
+                  {exclusions.map((rule) => {
+                    const giverName =
+                      memberNameById.get(rule.giver_id) ?? "Member";
+                    const blockedName =
+                      memberNameById.get(rule.blocked_receiver_id) ?? "Member";
+                    return (
+                      <li
+                        key={rule.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-amber-200/15 bg-[#0a2118] px-3.5 py-2 text-xs text-amber-100"
+                      >
+                        <span>
+                          <strong>{giverName}</strong> cannot draw{" "}
+                          <strong>{blockedName}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteExclusion(rule.id)}
+                          aria-label={`Remove exclusion ${giverName} to ${blockedName}`}
+                          className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-red-300 transition-colors hover:bg-red-950/70"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex flex-col justify-between rounded-2xl border border-amber-300/25 bg-[#0a2118] p-5 lg:col-span-2">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-bold tracking-wide text-amber-300 uppercase">
+                  <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                  <span>Ready To Draw?</span>
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-amber-100/80">
+                  Once you start Secret Santa, the room locks, every player gets one private match, and the draw cannot be undone.
+                </p>
+                {members.length === 2 && (
+                  <p className="mt-2 rounded-lg bg-amber-500/15 px-3 py-2 text-xs text-amber-200">
+                    Note: With 2 players, both people automatically draw each other. 3 or more players is recommended.
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={members.length < 2 || starting}
+                onClick={() => startDialogRef.current?.showModal()}
+                className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-red-700 px-5 py-3 text-base font-bold text-white shadow-lg transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Play className="h-5 w-5" aria-hidden="true" />
+                <span>
+                  {members.length < 2
+                    ? "Need At Least 2 Players"
+                    : "Start Secret Santa"}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <dialog
+            ref={startDialogRef}
+            aria-labelledby="start-dialog-title"
+            className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-amber-300/35 bg-[#0f2b20] p-6 text-[#fcf9f2] shadow-2xl"
+          >
+            <h1
+              id="start-dialog-title"
+              className="font-display text-2xl font-bold text-[#fcf9f2]"
+            >
+              Start Secret Santa Draw?
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-amber-100/85">
+              You are about to lock <strong>{group.name}</strong> with{" "}
+              <strong>{members.length}</strong> joined players and{" "}
+              <strong>{exclusions.length}</strong> exclusion rules. Everyone will immediately see their assigned gift recipient.
+            </p>
+
+            <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <form method="dialog">
+                <button
+                  type="submit"
+                  autoFocus
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-amber-200/30 bg-[#173f2f] px-5 py-2.5 text-sm font-semibold text-amber-100 transition-colors hover:bg-[#1f503c] sm:w-auto"
+                >
+                  Cancel
+                </button>
+              </form>
+              <button
+                type="button"
+                onClick={handleConfirmStart}
+                disabled={starting}
+                className="inline-flex min-h-12 items-center justify-center rounded-xl bg-red-700 px-5 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-red-800 disabled:opacity-65"
+              >
+                {starting ? "Assigning Pairs…" : "Confirm & Start Draw"}
+              </button>
+            </div>
+          </dialog>
+        </section>
+      )}
+    </div>
+  );
+}
