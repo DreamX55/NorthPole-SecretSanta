@@ -55,7 +55,7 @@ export default async function HomePage() {
             </h1>
 
             <p className="mt-4 text-base leading-relaxed text-amber-100/90 sm:text-lg">
-              Create rooms for your family, friends, and groups.
+              Enjoy fun and customisable secret santa with family, friends, and festivities.
             </p>
 
             <ul className="mx-auto mt-5 grid max-w-lg grid-cols-1 gap-2 text-left text-sm text-amber-100/85 sm:grid-cols-2 sm:gap-x-6">
