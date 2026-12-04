@@ -3,7 +3,6 @@ import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/data-store";
 import { isSandboxMode } from "@/lib/sandbox/store";
-import { ChristmasLights } from "@/components/ChristmasLights";
 import { ChristmasTreeBackdrop } from "@/components/ChristmasTreeBackdrop";
 import { Navbar } from "@/components/Navbar";
 import { SandboxBanner } from "@/components/SandboxBanner";
@@ -22,9 +21,9 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "NorthPole Santa | Private Group Secret Santa",
+  title: "Secret Giftie | Secret Santa for Family, Friends & Groups",
   description:
-    "Create festive Secret Santa rooms for your church, college, or friend groups with Google login and private match reveals.",
+    "Create Secret Santa rooms for your family, friends, and groups with Gmail login, exclusion rules, and match reveals.",
 };
 
 export const viewport: Viewport = {
@@ -56,8 +55,6 @@ export default async function RootLayout({
 
         <ChristmasTreeBackdrop />
 
-        <ChristmasLights />
-
         {sandboxActive && <SandboxBanner currentEmail={user?.email ?? null} />}
 
         <Navbar
@@ -77,7 +74,7 @@ export default async function RootLayout({
 
         <footer className="relative z-10 border-t border-amber-300/15 bg-[#071811]/70 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center text-xs text-amber-100/70">
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-10">
-            NorthPole Santa — Private Google-verified Secret Santa rooms for friends, church groups, and campus teams.
+            Secret Giftie — Secret Santa rooms for family, friends, and groups.
           </div>
         </footer>
       </body>

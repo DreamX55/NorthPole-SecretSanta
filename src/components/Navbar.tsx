@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Gift, LogOut, Plus } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { ChristmasLights } from "@/components/ChristmasLights";
 
 interface NavbarProps {
   userEmail: string | null;
@@ -40,8 +41,9 @@ export function Navbar({
   }
 
   return (
-    <header className="relative z-20 border-b border-amber-300/20 bg-[#081912]/90 backdrop-blur-md">
-      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:gap-3 sm:px-6 lg:px-10">
+    <header className="relative z-20 border-b border-amber-300/20 bg-[#081912]/80 backdrop-blur-md">
+      <ChristmasLights />
+      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 pt-1 pb-3 sm:gap-3 sm:px-6 lg:px-10">
         <Link
           href="/"
           className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1 text-[#fcf9f2] transition-colors hover:text-amber-200 sm:gap-2.5"
@@ -50,7 +52,7 @@ export function Navbar({
             <Gift className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
           </span>
           <span className="font-display truncate text-base font-bold tracking-tight sm:text-xl">
-            NorthPole Santa
+            Secret Giftie
           </span>
         </Link>
 

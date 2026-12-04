@@ -39,7 +39,7 @@ export async function notifyGameStarted(input: {
 
   const fromEmail =
     process.env.RESEND_FROM_EMAIL?.trim() ||
-    "NorthPole Santa <onboarding@resend.dev>";
+    "Secret Giftie <onboarding@resend.dev>";
 
   const cleanOrigin = input.appOrigin.replace(/\/+$/, "");
   const roomUrl = `${cleanOrigin}/groups/${input.groupId}`;
@@ -68,7 +68,7 @@ export async function notifyGameStarted(input: {
               </p>
               <p style="margin:0 0 20px;">
                 <a href="${roomUrl}" style="display:inline-block; background:#b91c1c; color:#ffffff; text-decoration:none; font-weight:700; padding:12px 20px; border-radius:10px;">
-                  Open NorthPole Santa &amp; Unwrap Match
+                  Open Secret Giftie &amp; Unwrap Match
                 </a>
               </p>
               <p style="font-size:12px; color:#fde68a; opacity:0.8; margin:0;">

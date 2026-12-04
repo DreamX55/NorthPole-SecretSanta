@@ -43,22 +43,39 @@ export default async function HomePage() {
       <div className="space-y-8">
         <section className="rounded-3xl border border-amber-300/30 bg-gradient-to-br from-[#123526]/60 via-[#0d271c]/55 to-[#2c1215]/60 p-6 shadow-2xl backdrop-blur-[2px] sm:p-10">
           <div className="mx-auto max-w-2xl text-center">
-            <span className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-black/25 px-3.5 py-1 text-xs font-semibold text-amber-200">
-              <Gift className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-              <span>
-                {sandboxActive
-                  ? "Local Sandbox Mode — Dummy Gmail Testing"
-                  : "Private Google-Verified Secret Santa"}
+            {sandboxActive && (
+              <span className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-black/25 px-3.5 py-1 text-xs font-semibold text-amber-200">
+                <Gift className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                <span>Local Sandbox Mode — Dummy Gmail Testing</span>
               </span>
-            </span>
+            )}
 
-            <h1 className="font-display mt-4 text-4xl font-bold tracking-tight text-[#fcf9f2] sm:text-5xl">
-              Organize Secret Santa for Every Friend Group
+            <h1 className="font-display mt-2 text-4xl font-bold tracking-tight text-[#fcf9f2] sm:text-5xl">
+              Secret Santa for Every Friend Group
             </h1>
 
-            <p className="mt-4 text-base leading-relaxed text-amber-100/85 sm:text-lg">
-              Create rooms for your church group, college friends, or family. Share one invite link, let everyone sign in with Gmail, block sibling or couple pairings, and reveal each match privately when the host starts.
+            <p className="mt-4 text-base leading-relaxed text-amber-100/90 sm:text-lg">
+              Create rooms for your family, friends, and groups.
             </p>
+
+            <ul className="mx-auto mt-5 grid max-w-lg grid-cols-1 gap-2 text-left text-sm text-amber-100/85 sm:grid-cols-2 sm:gap-x-6">
+              <li className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" />
+                <span>Share invite link</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" />
+                <span>Sign in with Gmail</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" />
+                <span>Exclude couples or siblings pairing</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" />
+                <span>Reveal your Secret Giftie</span>
+              </li>
+            </ul>
 
             <div className="mx-auto mt-7 max-w-xl">
               {sandboxActive ? (
