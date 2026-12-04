@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { randomUUID } from "node:crypto";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -35,7 +36,7 @@ export class StoreError extends Error {
   }
 }
 
-export async function getCurrentUser(): Promise<SessionUser | null> {
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   if (isSandboxMode()) {
     const cookieStore = await cookies();
     const uid = cookieStore.get(SANDBOX_COOKIE_NAME)?.value;
@@ -85,7 +86,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       null,
     isSandbox: false,
   };
-}
+});
 
 export async function listUserGroups(userId: string): Promise<SecretSantaGroup[]> {
   if (isSandboxMode()) {
@@ -275,7 +276,7 @@ export async function getJoinPreviewByCode(
     return null;
   }
 
-  const [{ count }, { data: hostProfile }] = await Promise.all([
+  const [{ count }, { data: hostProfile }, memberLookup] = await Promise.all([
     admin
       .from("group_members")
       .select("id", { count: "exact", head: true })
@@ -285,19 +286,17 @@ export async function getJoinPreviewByCode(
       .select("full_name")
       .eq("id", group.host_id)
       .maybeSingle(),
+    userId
+      ? admin
+          .from("group_members")
+          .select("display_name, wishlist_note")
+          .eq("group_id", group.id)
+          .eq("user_id", userId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
-  let existingMembership: { display_name: string; wishlist_note: string } | null =
-    null;
-  if (userId) {
-    const { data: member } = await admin
-      .from("group_members")
-      .select("display_name, wishlist_note")
-      .eq("group_id", group.id)
-      .eq("user_id", userId)
-      .maybeSingle();
-    existingMembership = member;
-  }
+  const existingMembership = memberLookup.data ?? null;
 
   return {
     group: group as SecretSantaGroup,
@@ -373,15 +372,6 @@ export async function getGroupRoomData(
   }
 
   const admin = createAdminSupabaseClient();
-  const { data: group } = await admin
-    .from("groups")
-    .select("*")
-    .eq("id", groupId)
-    .maybeSingle();
-
-  if (!group) {
-    return null;
-  }
 
   interface RawMemberRow {
     id: string;
@@ -396,13 +386,30 @@ export async function getGroupRoomData(
       | null;
   }
 
-  const { data: rawMembers } = await admin
-    .from("group_members")
-    .select(
-      "id, group_id, user_id, display_name, wishlist_note, joined_at, profiles(avatar_url)"
-    )
-    .eq("group_id", groupId)
-    .order("joined_at", { ascending: true });
+  const [
+    { data: group },
+    { data: rawMembers },
+    { data: myAssignment },
+  ] = await Promise.all([
+    admin.from("groups").select("*").eq("id", groupId).maybeSingle(),
+    admin
+      .from("group_members")
+      .select(
+        "id, group_id, user_id, display_name, wishlist_note, joined_at, profiles(avatar_url)"
+      )
+      .eq("group_id", groupId)
+      .order("joined_at", { ascending: true }),
+    supabase
+      .from("assignments")
+      .select("id, receiver_id, revealed_at")
+      .eq("group_id", groupId)
+      .eq("giver_id", userId)
+      .maybeSingle(),
+  ]);
+
+  if (!group) {
+    return null;
+  }
 
   const members: GroupMember[] = ((rawMembers ?? []) as RawMemberRow[]).map(
     (m) => {
@@ -425,7 +432,7 @@ export async function getGroupRoomData(
   const isHost = group.host_id === userId;
 
   let exclusions: GroupExclusion[] = [];
-  if (isHost) {
+  if (isHost && group.status === "lobby") {
     const { data: hostExclusions } = await admin
       .from("exclusions")
       .select("*")
@@ -435,27 +442,18 @@ export async function getGroupRoomData(
   }
 
   let myMatch: RevealedMatch | null = null;
-  if (group.status === "started") {
-    const { data: myAssignment } = await supabase
-      .from("assignments")
-      .select("id, receiver_id, revealed_at")
-      .eq("group_id", groupId)
-      .eq("giver_id", userId)
-      .maybeSingle();
-
-    if (myAssignment) {
-      const receiverMember = members.find(
-        (m) => m.user_id === myAssignment.receiver_id
-      );
-      myMatch = {
-        assignmentId: myAssignment.id,
-        receiverId: myAssignment.receiver_id,
-        receiverName: receiverMember?.display_name ?? "Your Secret Santa Match",
-        receiverWishlist: receiverMember?.wishlist_note ?? "",
-        receiverAvatarUrl: receiverMember?.profile?.avatar_url ?? null,
-        revealedAt: myAssignment.revealed_at,
-      };
-    }
+  if (group.status === "started" && myAssignment) {
+    const receiverMember = members.find(
+      (m) => m.user_id === myAssignment.receiver_id
+    );
+    myMatch = {
+      assignmentId: myAssignment.id,
+      receiverId: myAssignment.receiver_id,
+      receiverName: receiverMember?.display_name ?? "Your Secret Santa Match",
+      receiverWishlist: receiverMember?.wishlist_note ?? "",
+      receiverAvatarUrl: receiverMember?.profile?.avatar_url ?? null,
+      revealedAt: myAssignment.revealed_at,
+    };
   }
 
   return {

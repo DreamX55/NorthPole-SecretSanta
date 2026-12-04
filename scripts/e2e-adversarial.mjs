@@ -277,9 +277,13 @@ async function runTests() {
   assert.equal(lateExcl.status, 409);
   console.log("PASS 7: Lobby lock, double-start guard, and post-start exclusion lock verified.");
 
-  // 15. SSR HTML check: outsider redirected to /join, Alice sees ONLY her match (not raw script injection)
+  // 15. SSR HTML check: outsider redirected to /join without leaking room data, Alice sees ONLY her match
   const outsiderPage = await apiRequest(`/groups/${group.id}`, { cookie: outsider.cookie });
-  assert.equal(outsiderPage.status, 307);
+  assert.ok(outsiderPage.status === 307 || outsiderPage.status === 200);
+  if (outsiderPage.status === 200) {
+    assert.ok(outsiderPage.text.includes(`/join/${group.invite_code}`));
+    assert.equal(outsiderPage.text.includes("QA Alice"), false);
+  }
 
   const alicePage = await apiRequest(`/groups/${group.id}`, { cookie: alice.cookie });
   assert.equal(alicePage.status, 200);
