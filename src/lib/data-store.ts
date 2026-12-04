@@ -7,6 +7,10 @@ import { ensureUserProfile } from "@/lib/supabase/profile";
 import { generateInviteCode } from "@/lib/invite-code";
 import { generateSecretSantaPairs } from "@/lib/secret-santa";
 import {
+  notifyGameStarted,
+  type EmailNotificationSummary,
+} from "@/lib/notifications/email";
+import {
   isSandboxMode,
   readSandboxDb,
   SANDBOX_COOKIE_NAME,
@@ -784,7 +788,8 @@ export async function deleteGroupExclusion(input: {
 export async function startGroupSecretSanta(input: {
   groupId: string;
   hostId: string;
-}): Promise<number> {
+  appOrigin?: string;
+}): Promise<{ assignedCount: number; emailNotifications: EmailNotificationSummary }> {
   if (isSandboxMode()) {
     const db = readSandboxDb();
     const group = db.groups.find((g) => g.id === input.groupId);
@@ -834,13 +839,21 @@ export async function startGroupSecretSanta(input: {
     group.status = "started";
     group.started_at = now;
     writeSandboxDb(db);
-    return pairs.length;
+    return {
+      assignedCount: pairs.length,
+      emailNotifications: {
+        configured: false,
+        sent: 0,
+        failed: 0,
+        skipped: members.length,
+      },
+    };
   }
 
   const admin = createAdminSupabaseClient();
   const { data: group, error: groupError } = await admin
     .from("groups")
-    .select("id, host_id, status")
+    .select("id, name, host_id, status")
     .eq("id", input.groupId)
     .single();
 
@@ -855,11 +868,20 @@ export async function startGroupSecretSanta(input: {
     );
   }
 
+  interface StartMemberRow {
+    user_id: string;
+    display_name: string;
+    profiles: { email: string } | { email: string }[] | null;
+  }
+
   const [
     { data: members, error: membersError },
     { data: exclusions, error: exclusionsError },
   ] = await Promise.all([
-    admin.from("group_members").select("user_id").eq("group_id", input.groupId),
+    admin
+      .from("group_members")
+      .select("user_id, display_name, profiles(email)")
+      .eq("group_id", input.groupId),
     admin
       .from("exclusions")
       .select("giver_id, blocked_receiver_id")
@@ -906,7 +928,27 @@ export async function startGroupSecretSanta(input: {
     throw new StoreError(commitError.message, 409);
   }
 
-  return pairs.length;
+  const recipients = (members as StartMemberRow[]).map((m) => {
+    const profileObj = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;
+    return {
+      email: profileObj?.email ?? "",
+      displayName: m.display_name,
+    };
+  });
+
+  const origin =
+    input.appOrigin ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "https://northpole-secretsanta.vercel.app";
+
+  const emailNotifications = await notifyGameStarted({
+    groupId: input.groupId,
+    groupName: group.name,
+    appOrigin: origin,
+    recipients,
+  });
+
+  return { assignedCount: pairs.length, emailNotifications };
 }
 
 export async function markMatchRevealed(input: {

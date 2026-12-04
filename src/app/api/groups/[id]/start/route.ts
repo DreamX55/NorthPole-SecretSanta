@@ -6,7 +6,7 @@ import {
 } from "@/lib/data-store";
 
 export async function POST(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id: groupId } = await context.params;
@@ -15,12 +15,20 @@ export async function POST(
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
 
+  const appOrigin =
+    process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+
   try {
-    const assignedCount = await startGroupSecretSanta({
+    const result = await startGroupSecretSanta({
       groupId,
       hostId: user.id,
+      appOrigin,
     });
-    return NextResponse.json({ ok: true, assignedCount });
+    return NextResponse.json({
+      ok: true,
+      assignedCount: result.assignedCount,
+      emailNotifications: result.emailNotifications,
+    });
   } catch (err) {
     if (err instanceof StoreError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

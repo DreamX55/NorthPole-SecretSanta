@@ -214,12 +214,21 @@ export function GroupRoomClient({
       const response = await fetch(`/api/groups/${group.id}/start`, {
         method: "POST",
       });
-      const payload = (await response.json()) as { error?: string };
+      const payload = (await response.json()) as {
+        error?: string;
+        emailNotifications?: { sent?: number; configured?: boolean };
+      };
       if (!response.ok) {
         setErrorMessage(payload.error ?? "Failed to start Secret Santa.");
         startDialogRef.current?.close();
         setStarting(false);
         return;
+      }
+
+      if (payload.emailNotifications?.sent && payload.emailNotifications.sent > 0) {
+        setStatusMessage(
+          `Secret Santa started! Notification emails sent to ${payload.emailNotifications.sent} players.`
+        );
       }
 
       startDialogRef.current?.close();
