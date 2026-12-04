@@ -42,7 +42,7 @@ export default async function HomePage() {
     return (
       <div className="space-y-8">
         <section className="rounded-3xl border border-amber-300/30 bg-gradient-to-br from-[#123526]/60 via-[#0d271c]/55 to-[#2c1215]/60 p-6 shadow-2xl backdrop-blur-[2px] sm:p-10">
-          <div className="mx-auto max-w-2xl text-center">
+          <div className="mx-auto max-w-4xl text-center">
             {sandboxActive && (
               <span className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-black/25 px-3.5 py-1 text-xs font-semibold text-amber-200">
                 <Gift className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
@@ -50,7 +50,7 @@ export default async function HomePage() {
               </span>
             )}
 
-            <h1 className="font-display mt-2 text-4xl font-bold tracking-tight text-[#fcf9f2] sm:text-5xl">
+            <h1 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#fcf9f2] sm:text-4xl lg:text-[2.75rem] lg:whitespace-nowrap">
               Secret Santa for Every Friend Group
             </h1>
 

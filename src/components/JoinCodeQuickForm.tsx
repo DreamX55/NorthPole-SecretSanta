@@ -31,7 +31,7 @@ export function JoinCodeQuickForm() {
           htmlFor="quick-invite-code"
           className="block text-sm font-semibold text-amber-100"
         >
-          Have an invite code?
+          Join a Room (enter invite code)
         </label>
         <input
           id="quick-invite-code"
@@ -57,7 +57,7 @@ export function JoinCodeQuickForm() {
         type="submit"
         className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-300/40 bg-[#173f2f] px-5 py-2.5 text-sm font-bold text-amber-100 transition-colors hover:bg-[#1f533e]"
       >
-        <span>Open Room</span>
+        <span>Join Room</span>
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </button>
 

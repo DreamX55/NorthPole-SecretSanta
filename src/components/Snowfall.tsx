@@ -1,7 +1,4 @@
-"use client";
-
-import { useState } from "react";
-import { Pause, Play, Snowflake } from "lucide-react";
+import { Snowflake } from "lucide-react";
 
 const SNOW_PARTICLES = [
   { left: "4%", size: 4, duration: "13s", delay: "-2s", opacity: 0.55 },
@@ -35,78 +32,51 @@ const WIND_STREAKS = [
 ];
 
 export function Snowfall() {
-  const [paused, setPaused] = useState(false);
-
   return (
-    <>
-      {!paused && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-        >
-          {WIND_STREAKS.map((gust, idx) => (
-            <span
-              key={`wind-${idx}`}
-              className="wind-gust wind-gust-animate"
-              style={{
-                top: gust.top,
-                animationDuration: gust.duration,
-                animationDelay: gust.delay,
-              }}
-            />
-          ))}
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+    >
+      {WIND_STREAKS.map((gust, idx) => (
+        <span
+          key={`wind-${idx}`}
+          className="wind-gust wind-gust-animate"
+          style={{
+            top: gust.top,
+            animationDuration: gust.duration,
+            animationDelay: gust.delay,
+          }}
+        />
+      ))}
 
-          {SNOW_PARTICLES.map((flake, idx) => (
-            <span
-              key={`dot-${idx}`}
-              className="snowflake snowflake-animate"
-              style={{
-                left: flake.left,
-                width: `${flake.size}px`,
-                height: `${flake.size}px`,
-                opacity: flake.opacity,
-                animationDuration: flake.duration,
-                animationDelay: flake.delay,
-              }}
-            />
-          ))}
+      {SNOW_PARTICLES.map((flake, idx) => (
+        <span
+          key={`dot-${idx}`}
+          className="snowflake snowflake-animate"
+          style={{
+            left: flake.left,
+            width: `${flake.size}px`,
+            height: `${flake.size}px`,
+            opacity: flake.opacity,
+            animationDuration: flake.duration,
+            animationDelay: flake.delay,
+          }}
+        />
+      ))}
 
-          {CRYSTAL_FLAKES.map((crystal, idx) => (
-            <Snowflake
-              key={`crystal-${idx}`}
-              className="snowflake-crystal snowflake-crystal-animate text-amber-50/55"
-              style={{
-                left: crystal.left,
-                width: `${crystal.size}px`,
-                height: `${crystal.size}px`,
-                animationDuration: crystal.duration,
-                animationDelay: crystal.delay,
-              }}
-            />
-          ))}
-        </div>
-      )}
-
-      <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-30">
-        <button
-          type="button"
-          onClick={() => setPaused((prev) => !prev)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-300/35 bg-[#0d261c]/90 px-3.5 py-2 text-xs font-medium text-amber-100 shadow-lg backdrop-blur transition-colors hover:bg-[#153a2b]"
-        >
-          <Snowflake className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-          {paused ? (
-            <>
-              <Play className="h-3 w-3" aria-hidden="true" />
-              <span>Play snow</span>
-            </>
-          ) : (
-            <>
-              <Pause className="h-3 w-3" aria-hidden="true" />
-              <span>Pause snow</span>
-            </>
-          )}
-        </button>
-      </div>
-    </>
+      {CRYSTAL_FLAKES.map((crystal, idx) => (
+        <Snowflake
+          key={`crystal-${idx}`}
+          className="snowflake-crystal snowflake-crystal-animate text-amber-50/55"
+          style={{
+            left: crystal.left,
+            width: `${crystal.size}px`,
+            height: `${crystal.size}px`,
+            animationDuration: crystal.duration,
+            animationDelay: crystal.delay,
+          }}
+        />
+      ))}
+    </div>
   );
 }
