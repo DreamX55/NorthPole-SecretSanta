@@ -985,3 +985,45 @@ export async function markMatchRevealed(input: {
   if (error) throw new StoreError(error.message, 500);
   return data?.revealed_at ?? null;
 }
+
+export async function deleteGroupByHost(input: {
+  groupId: string;
+  hostId: string;
+}): Promise<void> {
+  if (isSandboxMode()) {
+    const db = readSandboxDb();
+    const group = db.groups.find((g) => g.id === input.groupId);
+    if (!group) throw new StoreError("Group not found.", 404);
+    if (group.host_id !== input.hostId) {
+      throw new StoreError("Only the group host can delete this group.", 403);
+    }
+
+    db.groups = db.groups.filter((g) => g.id !== input.groupId);
+    db.group_members = db.group_members.filter((m) => m.group_id !== input.groupId);
+    db.exclusions = db.exclusions.filter((e) => e.group_id !== input.groupId);
+    db.assignments = db.assignments.filter((a) => a.group_id !== input.groupId);
+    writeSandboxDb(db);
+    return;
+  }
+
+  const admin = createAdminSupabaseClient();
+  const { data: group, error: groupError } = await admin
+    .from("groups")
+    .select("id, host_id")
+    .eq("id", input.groupId)
+    .maybeSingle();
+
+  if (groupError || !group) throw new StoreError("Group not found.", 404);
+  if (group.host_id !== input.hostId) {
+    throw new StoreError("Only the group host can delete this group.", 403);
+  }
+
+  const { error: deleteError } = await admin
+    .from("groups")
+    .delete()
+    .eq("id", input.groupId);
+
+  if (deleteError) {
+    throw new StoreError(deleteError.message, 500);
+  }
+}

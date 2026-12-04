@@ -23,7 +23,7 @@ export function ChristmasLights() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none relative z-20 h-7 w-full overflow-hidden select-none sm:h-8"
+      className="pointer-events-none relative z-20 h-7 w-full overflow-x-clip overflow-y-visible select-none sm:h-8"
     >
       <svg
         viewBox="0 0 1200 24"

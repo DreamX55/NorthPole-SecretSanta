@@ -51,10 +51,13 @@ export default async function HomePage() {
             )}
 
             <h1 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#fcf9f2] sm:text-4xl lg:text-[2.75rem] lg:whitespace-nowrap">
-              Secret Santa for Every Friend Group
+              <span className="font-festive font-normal text-amber-200">
+                Secret Santa
+              </span>{" "}
+              for Every Friend Group
             </h1>
 
-            <p className="mt-4 text-base leading-relaxed text-amber-100/90 sm:text-lg">
+            <p className="font-storybook mt-4 text-base leading-relaxed italic text-amber-100/95 sm:text-lg">
               Enjoy fun and customisable secret santa with family, friends, and festivities.
             </p>
 

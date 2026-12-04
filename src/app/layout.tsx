@@ -1,5 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  Berkshire_Swash,
+  Lora,
+  Playfair_Display,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/data-store";
 import { isSandboxMode } from "@/lib/sandbox/store";
@@ -17,6 +22,20 @@ const playfair = Playfair_Display({
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+const berkshire = Berkshire_Swash({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-festive",
+  display: "swap",
+});
+
+const lora = Lora({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-storybook",
   display: "swap",
 });
 
@@ -42,7 +61,10 @@ export default async function RootLayout({
   const sandboxActive = isSandboxMode();
 
   return (
-    <html lang="en" className={`${playfair.variable} ${jakarta.variable}`}>
+    <html
+      lang="en"
+      className={`${playfair.variable} ${jakarta.variable} ${berkshire.variable} ${lora.variable}`}
+    >
       <body className="flex min-h-screen min-h-dvh flex-col overflow-x-clip antialiased">
         <a
           href="#main-content"

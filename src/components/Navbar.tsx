@@ -41,9 +41,9 @@ export function Navbar({
   }
 
   return (
-    <header className="relative z-20 border-b border-amber-300/20 bg-[#081912]/80 backdrop-blur-md">
+    <header className="relative z-20 bg-gradient-to-b from-[#06150f]/90 via-[#071811]/55 to-transparent">
       <ChristmasLights />
-      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 pt-1 pb-3 sm:gap-3 sm:px-6 lg:px-10">
+      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 pt-2 pb-3 sm:gap-3 sm:px-6 lg:px-10">
         <Link
           href="/"
           className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1 text-[#fcf9f2] transition-colors hover:text-amber-200 sm:gap-2.5"
@@ -51,7 +51,7 @@ export function Navbar({
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-red-700 text-amber-100 shadow-sm ring-1 ring-amber-300/40 sm:h-9 sm:w-9">
             <Gift className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
           </span>
-          <span className="font-display truncate text-base font-bold tracking-tight sm:text-xl">
+          <span className="font-festive truncate text-xl tracking-wide sm:text-2xl">
             Secret Giftie
           </span>
         </Link>

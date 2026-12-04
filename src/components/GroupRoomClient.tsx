@@ -61,11 +61,13 @@ export function GroupRoomClient({
   const [savingExclusion, setSavingExclusion] = useState(false);
 
   const [starting, setStarting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const startDialogRef = useRef<HTMLDialogElement>(null);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     if (isSandbox) {
@@ -237,6 +239,32 @@ export function GroupRoomClient({
       setErrorMessage("Network error while starting Secret Santa.");
       startDialogRef.current?.close();
       setStarting(false);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    setDeleting(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await fetch(`/api/groups/${group.id}`, {
+        method: "DELETE",
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setErrorMessage(payload.error ?? "Failed to delete this group.");
+        deleteDialogRef.current?.close();
+        setDeleting(false);
+        return;
+      }
+
+      deleteDialogRef.current?.close();
+      router.push("/");
+      router.refresh();
+    } catch {
+      setErrorMessage("Network error while deleting this group.");
+      deleteDialogRef.current?.close();
+      setDeleting(false);
     }
   }
 
@@ -672,6 +700,71 @@ export function GroupRoomClient({
                 className="inline-flex min-h-12 items-center justify-center rounded-xl bg-red-700 px-5 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-red-800 disabled:opacity-65"
               >
                 {starting ? "Assigning Pairs…" : "Confirm & Start Draw"}
+              </button>
+            </div>
+          </dialog>
+        </section>
+      )}
+
+      {isHost && (
+        <section
+          aria-labelledby="delete-group-heading"
+          className="flex flex-col gap-3 rounded-2xl border border-red-400/25 bg-red-950/35 p-5 backdrop-blur-[2px] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div>
+            <h2
+              id="delete-group-heading"
+              className="text-sm font-bold text-red-100"
+            >
+              Delete This Group
+            </h2>
+            <p className="mt-0.5 text-xs text-red-100/75">
+              Permanently removes this room, all member wishlists, and any drawn Secret Santa pairings.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={() => deleteDialogRef.current?.showModal()}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-red-400/40 bg-red-900/70 px-4 py-2 text-sm font-bold text-red-100 transition-colors hover:bg-red-800 disabled:opacity-60"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            <span>Delete Group</span>
+          </button>
+
+          <dialog
+            ref={deleteDialogRef}
+            aria-labelledby="delete-dialog-title"
+            className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-red-400/40 bg-[#1a0d10] p-6 text-[#fcf9f2] shadow-2xl"
+          >
+            <h1
+              id="delete-dialog-title"
+              className="font-display text-2xl font-bold text-[#fcf9f2]"
+            >
+              Delete &ldquo;{group.name}&rdquo;?
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-red-100/85">
+              This action cannot be undone. All {members.length} members and any Secret Santa assignments in this room will be permanently deleted.
+            </p>
+
+            <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <form method="dialog">
+                <button
+                  type="submit"
+                  autoFocus
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-amber-200/30 bg-[#173f2f] px-5 py-2.5 text-sm font-semibold text-amber-100 transition-colors hover:bg-[#1f503c] sm:w-auto"
+                >
+                  Cancel
+                </button>
+              </form>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={deleting}
+                className="inline-flex min-h-12 items-center justify-center rounded-xl bg-red-700 px-5 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-red-800 disabled:opacity-65"
+              >
+                {deleting ? "Deleting…" : "Delete Permanently"}
               </button>
             </div>
           </dialog>

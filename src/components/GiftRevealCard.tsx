@@ -18,29 +18,34 @@ export function GiftRevealCard({
   budget,
   match,
 }: GiftRevealCardProps) {
-  const [isUnwrapped, setIsUnwrapped] = useState(Boolean(match.revealedAt));
-  const [isHiddenForPrivacy, setIsHiddenForPrivacy] = useState(false);
+  const [hasRecordedReveal, setHasRecordedReveal] = useState(
+    Boolean(match.revealedAt)
+  );
+  const [isVisible, setIsVisible] = useState(false);
   const [revealing, setRevealing] = useState(false);
 
-  async function handleUnwrap() {
-    if (isUnwrapped) {
-      setIsHiddenForPrivacy((prev) => !prev);
+  async function handleToggleReveal() {
+    if (isVisible) {
+      setIsVisible(false);
       return;
     }
 
-    setRevealing(true);
-    try {
-      await fetch(`/api/groups/${groupId}/reveal`, { method: "POST" });
-    } catch {
-      // Reveal stays visible locally even if telemetry timestamp update fails
-    } finally {
-      setRevealing(false);
-      setIsUnwrapped(true);
-      setIsHiddenForPrivacy(false);
+    if (!hasRecordedReveal) {
+      setRevealing(true);
+      try {
+        await fetch(`/api/groups/${groupId}/reveal`, { method: "POST" });
+      } catch {
+        // Reveal stays visible locally even if telemetry timestamp update fails
+      } finally {
+        setRevealing(false);
+        setHasRecordedReveal(true);
+      }
     }
+
+    setIsVisible(true);
   }
 
-  const showMatchDetails = isUnwrapped && !isHiddenForPrivacy;
+  const showMatchDetails = isVisible;
 
   return (
     <section
@@ -53,7 +58,7 @@ export function GiftRevealCard({
           <span>Private Match — Visible Only To You</span>
         </div>
 
-        <h2 id="reveal-heading" className="font-display text-2xl font-bold text-[#fcf9f2] sm:text-3xl">
+        <h2 id="reveal-heading" className="font-festive text-2xl tracking-wide text-[#fcf9f2] sm:text-3xl">
           {showMatchDetails
             ? "Your Secret Santa Recipient"
             : `Your ${groupName} Match Is Ready`}
@@ -112,8 +117,8 @@ export function GiftRevealCard({
               <Gift className="h-10 w-10" aria-hidden="true" />
             </div>
             <p className="mt-4 text-sm text-amber-100/85">
-              {isUnwrapped
-                ? "Your match is hidden so nobody peeking at your screen can see it."
+              {hasRecordedReveal
+                ? "Your match is concealed for privacy. Tap below when nobody is looking over your shoulder."
                 : "Tap below when nobody is looking over your shoulder."}
             </p>
           </div>
@@ -121,7 +126,7 @@ export function GiftRevealCard({
 
         <button
           type="button"
-          onClick={handleUnwrap}
+          onClick={handleToggleReveal}
           disabled={revealing}
           className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 py-3 text-base font-bold text-[#091e16] shadow-md transition-colors hover:bg-amber-400 disabled:opacity-70 sm:w-auto"
         >
@@ -136,7 +141,7 @@ export function GiftRevealCard({
               <span>
                 {revealing
                   ? "Unwrapping…"
-                  : isUnwrapped
+                  : hasRecordedReveal
                     ? "Show My Match"
                     : "Unwrap Secret Santa Gift"}
               </span>

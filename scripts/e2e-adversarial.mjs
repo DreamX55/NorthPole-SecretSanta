@@ -296,6 +296,25 @@ async function runTests() {
   assert.equal(revealRes.status, 200);
   assert.ok(revealRes.json.revealedAt);
   console.log("PASS 8: HTML XSS escaping, outsider redirect, and match reveal verified.");
+
+  // 16. Host-only delete group check
+  const nonHostDelete = await apiRequest(`/api/groups/${group.id}`, {
+    method: "DELETE",
+    cookie: alice.cookie,
+  });
+  assert.equal(nonHostDelete.status, 403);
+
+  const hostDelete = await apiRequest(`/api/groups/${group.id}`, {
+    method: "DELETE",
+    cookie: host.cookie,
+  });
+  assert.equal(hostDelete.status, 200);
+
+  const afterDeletePage = await apiRequest(`/groups/${group.id}`, {
+    cookie: host.cookie,
+  });
+  assert.ok(afterDeletePage.text.includes("Group Not Found"));
+  console.log("PASS 9: Host-only group deletion verified.");
 }
 
 runTests()
