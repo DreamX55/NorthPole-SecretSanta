@@ -3,6 +3,8 @@ import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/data-store";
 import { isSandboxMode } from "@/lib/sandbox/store";
+import { ChristmasLights } from "@/components/ChristmasLights";
+import { ChristmasTreeBackdrop } from "@/components/ChristmasTreeBackdrop";
 import { Navbar } from "@/components/Navbar";
 import { SandboxBanner } from "@/components/SandboxBanner";
 import { Snowfall } from "@/components/Snowfall";
@@ -51,6 +53,10 @@ export default async function RootLayout({
         </a>
 
         <Snowfall />
+
+        <ChristmasTreeBackdrop />
+
+        <ChristmasLights />
 
         {sandboxActive && <SandboxBanner currentEmail={user?.email ?? null} />}
 
