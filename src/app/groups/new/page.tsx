@@ -23,7 +23,7 @@ export default async function NewGroupPage() {
         <span>Back to My Groups</span>
       </Link>
 
-      <section className="rounded-3xl border border-amber-300/25 bg-[#102e22]/95 p-6 shadow-2xl sm:p-8">
+      <section className="rounded-3xl border border-amber-300/25 bg-[#102e22]/60 p-6 shadow-2xl backdrop-blur-[2px] sm:p-8">
         <h1 className="font-display text-3xl font-bold text-[#fcf9f2]">
           Create a Secret Santa Group
         </h1>

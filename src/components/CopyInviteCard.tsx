@@ -69,7 +69,7 @@ export function CopyInviteCard({ groupName, inviteCode }: CopyInviteCardProps) {
   return (
     <section
       aria-labelledby="invite-heading"
-      className="rounded-2xl border border-amber-300/25 bg-[#102e22]/90 p-5 shadow-lg"
+      className="rounded-2xl border border-amber-300/25 bg-[#102e22]/60 p-5 shadow-lg backdrop-blur-[2px]"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>

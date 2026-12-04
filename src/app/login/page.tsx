@@ -26,7 +26,7 @@ export default async function LoginPage({
 
   return (
     <div className={`mx-auto py-8 ${sandboxActive ? "max-w-xl" : "max-w-md"}`}>
-      <section className="rounded-3xl border border-amber-300/30 bg-[#102e22]/95 p-6 text-center shadow-2xl sm:p-8">
+      <section className="rounded-3xl border border-amber-300/30 bg-[#102e22]/60 p-6 text-center shadow-2xl backdrop-blur-[2px] sm:p-8">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-700 text-amber-200 shadow-md ring-1 ring-amber-300/40">
           <Lock className="h-7 w-7" aria-hidden="true" />
         </div>

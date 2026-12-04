@@ -246,7 +246,7 @@ export function GroupRoomClient({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-amber-300/25 bg-[#0f2b20]/90 p-6 shadow-xl sm:p-8">
+      <section className="rounded-3xl border border-amber-300/25 bg-[#0f2b20]/60 p-6 shadow-xl backdrop-blur-[2px] sm:p-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -344,7 +344,7 @@ export function GroupRoomClient({
       <div className="grid gap-6 lg:grid-cols-2">
         <section
           aria-labelledby="members-heading"
-          className="rounded-2xl border border-amber-300/20 bg-[#102e22]/90 p-5 shadow-lg sm:p-6"
+          className="rounded-2xl border border-amber-300/20 bg-[#102e22]/60 p-5 shadow-lg backdrop-blur-[2px] sm:p-6"
         >
           <h2 id="members-heading" className="font-display text-xl font-bold text-[#fcf9f2]">
             Players in This Room ({members.length})
@@ -415,7 +415,7 @@ export function GroupRoomClient({
 
         <section
           aria-labelledby="wishlist-heading"
-          className="rounded-2xl border border-amber-300/20 bg-[#102e22]/90 p-5 shadow-lg sm:p-6"
+          className="rounded-2xl border border-amber-300/20 bg-[#102e22]/60 p-5 shadow-lg backdrop-blur-[2px] sm:p-6"
         >
           <h2 id="wishlist-heading" className="font-display text-xl font-bold text-[#fcf9f2]">
             Your Gift Hint
@@ -475,7 +475,7 @@ export function GroupRoomClient({
       {isHost && group.status === "lobby" && (
         <section
           aria-labelledby="host-controls-heading"
-          className="rounded-3xl border border-amber-400/35 bg-[#123326]/95 p-5 shadow-xl sm:p-7"
+          className="rounded-3xl border border-amber-400/35 bg-[#123326]/65 p-5 shadow-xl backdrop-blur-[2px] sm:p-7"
         >
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>

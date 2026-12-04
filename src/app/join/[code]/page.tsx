@@ -55,7 +55,7 @@ export default async function JoinGroupPage({
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
-      <section className="rounded-3xl border border-amber-300/30 bg-[#102e22]/95 p-6 shadow-2xl sm:p-8">
+      <section className="rounded-3xl border border-amber-300/30 bg-[#102e22]/60 p-6 shadow-2xl backdrop-blur-[2px] sm:p-8">
         <div className="inline-flex items-center gap-2 rounded-full bg-red-700/80 px-3 py-1 text-xs font-bold text-amber-100">
           <Gift className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Secret Santa Invitation</span>

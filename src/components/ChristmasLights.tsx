@@ -1,22 +1,22 @@
 "use client";
 
 const BULBS = [
-  { color: "#ef4444", glow: "rgba(239, 68, 68, 0.75)", delay: "0s", duration: "3.2s" },
-  { color: "#fbbf24", glow: "rgba(251, 191, 36, 0.8)", delay: "-0.8s", duration: "3.8s" },
-  { color: "#34d399", glow: "rgba(52, 211, 153, 0.75)", delay: "-1.5s", duration: "3.4s" },
-  { color: "#60a5fa", glow: "rgba(96, 165, 250, 0.75)", delay: "-2.1s", duration: "4.1s" },
-  { color: "#fde68a", glow: "rgba(253, 230, 138, 0.8)", delay: "-0.4s", duration: "3.6s" },
-  { color: "#ef4444", glow: "rgba(239, 68, 68, 0.75)", delay: "-1.9s", duration: "3.5s" },
-  { color: "#fbbf24", glow: "rgba(251, 191, 36, 0.8)", delay: "-1.1s", duration: "4.0s" },
-  { color: "#34d399", glow: "rgba(52, 211, 153, 0.75)", delay: "-2.6s", duration: "3.3s" },
-  { color: "#60a5fa", glow: "rgba(96, 165, 250, 0.75)", delay: "-0.7s", duration: "3.9s" },
-  { color: "#fde68a", glow: "rgba(253, 230, 138, 0.8)", delay: "-1.6s", duration: "3.7s" },
-  { color: "#ef4444", glow: "rgba(239, 68, 68, 0.75)", delay: "-2.4s", duration: "3.4s" },
-  { color: "#fbbf24", glow: "rgba(251, 191, 36, 0.8)", delay: "-0.3s", duration: "4.2s" },
-  { color: "#34d399", glow: "rgba(52, 211, 153, 0.75)", delay: "-1.3s", duration: "3.6s" },
-  { color: "#60a5fa", glow: "rgba(96, 165, 250, 0.75)", delay: "-2.8s", duration: "3.9s" },
-  { color: "#fde68a", glow: "rgba(253, 230, 138, 0.8)", delay: "-0.9s", duration: "3.5s" },
-  { color: "#ef4444", glow: "rgba(239, 68, 68, 0.75)", delay: "-1.7s", duration: "3.8s" },
+  { color: "#ef4444", glow: "rgba(239, 68, 68, 0.9)", delay: "0s", duration: "1.9s" },
+  { color: "#fbbf24", glow: "rgba(251, 191, 36, 0.95)", delay: "-0.7s", duration: "2.3s" },
+  { color: "#34d399", glow: "rgba(52, 211, 153, 0.9)", delay: "-1.4s", duration: "2.1s" },
+  { color: "#60a5fa", glow: "rgba(96, 165, 250, 0.9)", delay: "-0.3s", duration: "2.6s" },
+  { color: "#fde68a", glow: "rgba(253, 230, 138, 0.95)", delay: "-1.8s", duration: "2.0s" },
+  { color: "#ef4444", glow: "rgba(239, 68, 68, 0.9)", delay: "-1.1s", duration: "2.4s" },
+  { color: "#fbbf24", glow: "rgba(251, 191, 36, 0.95)", delay: "-0.5s", duration: "1.8s" },
+  { color: "#34d399", glow: "rgba(52, 211, 153, 0.9)", delay: "-2.1s", duration: "2.5s" },
+  { color: "#60a5fa", glow: "rgba(96, 165, 250, 0.9)", delay: "-0.9s", duration: "2.2s" },
+  { color: "#fde68a", glow: "rgba(253, 230, 138, 0.95)", delay: "-1.6s", duration: "1.95s" },
+  { color: "#ef4444", glow: "rgba(239, 68, 68, 0.9)", delay: "-0.2s", duration: "2.45s" },
+  { color: "#fbbf24", glow: "rgba(251, 191, 36, 0.95)", delay: "-1.3s", duration: "2.15s" },
+  { color: "#34d399", glow: "rgba(52, 211, 153, 0.9)", delay: "-2.0s", duration: "2.35s" },
+  { color: "#60a5fa", glow: "rgba(96, 165, 250, 0.9)", delay: "-0.6s", duration: "1.85s" },
+  { color: "#fde68a", glow: "rgba(253, 230, 138, 0.95)", delay: "-1.5s", duration: "2.55s" },
+  { color: "#ef4444", glow: "rgba(239, 68, 68, 0.9)", delay: "-1.0s", duration: "2.05s" },
 ];
 
 export function ChristmasLights() {

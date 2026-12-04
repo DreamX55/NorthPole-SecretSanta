@@ -41,7 +41,7 @@ export default async function HomePage() {
   if (!user) {
     return (
       <div className="space-y-8">
-        <section className="rounded-3xl border border-amber-300/30 bg-gradient-to-br from-[#123526] via-[#0d271c] to-[#2c1215] p-6 shadow-2xl sm:p-10">
+        <section className="rounded-3xl border border-amber-300/30 bg-gradient-to-br from-[#123526]/60 via-[#0d271c]/55 to-[#2c1215]/60 p-6 shadow-2xl backdrop-blur-[2px] sm:p-10">
           <div className="mx-auto max-w-2xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-black/25 px-3.5 py-1 text-xs font-semibold text-amber-200">
               <Gift className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
@@ -72,7 +72,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-amber-300/20 bg-[#102e22]/90 p-5 shadow-lg sm:p-6">
+        <section className="rounded-2xl border border-amber-300/20 bg-[#102e22]/55 p-5 shadow-lg backdrop-blur-[2px] sm:p-6">
           <JoinCodeQuickForm />
         </section>
 
@@ -80,7 +80,7 @@ export default async function HomePage() {
           <h2 id="how-it-works-heading" className="visually-hidden">
             How it works
           </h2>
-          <article className="rounded-2xl border border-amber-300/20 bg-[#0f2b20]/90 p-5">
+          <article className="rounded-2xl border border-amber-300/20 bg-[#0f2b20]/55 p-5 backdrop-blur-[2px]">
             <Users className="h-6 w-6 text-amber-300" aria-hidden="true" />
             <h3 className="font-display mt-3 text-lg font-bold text-[#fcf9f2]">
               1. Share Room Link
@@ -90,7 +90,7 @@ export default async function HomePage() {
             </p>
           </article>
 
-          <article className="rounded-2xl border border-amber-300/20 bg-[#0f2b20]/90 p-5">
+          <article className="rounded-2xl border border-amber-300/20 bg-[#0f2b20]/55 p-5 backdrop-blur-[2px]">
             <Lock className="h-6 w-6 text-amber-300" aria-hidden="true" />
             <h3 className="font-display mt-3 text-lg font-bold text-[#fcf9f2]">
               2. One Login Per Person
@@ -100,7 +100,7 @@ export default async function HomePage() {
             </p>
           </article>
 
-          <article className="rounded-2xl border border-amber-300/20 bg-[#0f2b20]/90 p-5">
+          <article className="rounded-2xl border border-amber-300/20 bg-[#0f2b20]/55 p-5 backdrop-blur-[2px]">
             <Gift className="h-6 w-6 text-amber-300" aria-hidden="true" />
             <h3 className="font-display mt-3 text-lg font-bold text-[#fcf9f2]">
               3. Host Starts Draw
@@ -118,7 +118,7 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-7">
-      <section className="flex flex-col gap-4 rounded-3xl border border-amber-300/25 bg-[#102e22]/90 p-6 shadow-xl sm:flex-row sm:items-center sm:justify-between sm:p-8">
+      <section className="flex flex-col gap-4 rounded-3xl border border-amber-300/25 bg-[#102e22]/60 p-6 shadow-xl backdrop-blur-[2px] sm:flex-row sm:items-center sm:justify-between sm:p-8">
         <div>
           <h1 className="font-display text-3xl font-bold text-[#fcf9f2] sm:text-4xl">
             My Secret Santa Rooms
@@ -137,12 +137,12 @@ export default async function HomePage() {
         </Link>
       </section>
 
-      <section className="rounded-2xl border border-amber-300/20 bg-[#102e22]/85 p-5">
+      <section className="rounded-2xl border border-amber-300/20 bg-[#102e22]/55 p-5 backdrop-blur-[2px]">
         <JoinCodeQuickForm />
       </section>
 
       {groups.length === 0 ? (
-        <section className="rounded-2xl border border-dashed border-amber-300/30 bg-[#0d271c]/80 p-8 text-center">
+        <section className="rounded-2xl border border-dashed border-amber-300/30 bg-[#0d271c]/55 p-8 text-center backdrop-blur-[2px]">
           <Gift className="mx-auto h-10 w-10 text-amber-300" aria-hidden="true" />
           <h2 className="font-display mt-3 text-2xl font-bold text-[#fcf9f2]">
             No Groups Joined Yet
@@ -159,7 +159,7 @@ export default async function HomePage() {
               <li key={group.id}>
                 <Link
                   href={`/groups/${group.id}`}
-                  className="flex h-full flex-col justify-between rounded-2xl border border-amber-300/25 bg-[#102e22]/90 p-5 shadow-lg transition-colors hover:border-amber-300/55 hover:bg-[#14392a]"
+                  className="flex h-full flex-col justify-between rounded-2xl border border-amber-300/25 bg-[#102e22]/60 p-5 shadow-lg backdrop-blur-[2px] transition-colors hover:border-amber-300/55 hover:bg-[#14392a]/75"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
