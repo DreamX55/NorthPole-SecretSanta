@@ -23,6 +23,7 @@ import type {
 } from "@/lib/types";
 import { CopyInviteCard } from "./CopyInviteCard";
 import { GiftRevealCard } from "./GiftRevealCard";
+import { WishlistBuilder } from "./WishlistBuilder";
 
 interface GroupRoomClientProps {
   group: SecretSantaGroup;
@@ -119,8 +120,7 @@ export function GroupRoomClient({
     window.setTimeout(() => setRefreshing(false), 600);
   }
 
-  async function handleSaveWishlist(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function saveProfileAndWishlist(nextWishlistNote: string) {
     if (!displayName.trim()) {
       setErrorMessage("Display name cannot be empty.");
       return;
@@ -136,7 +136,7 @@ export function GroupRoomClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           displayName: displayName.trim(),
-          wishlistNote: wishlistNote.trim(),
+          wishlistNote: nextWishlistNote.trim(),
         }),
       });
       const payload = (await response.json()) as {
@@ -146,10 +146,11 @@ export function GroupRoomClient({
       if (!response.ok) {
         setErrorMessage(payload.error ?? "Could not save your wishlist.");
       } else {
+        setWishlistNote(nextWishlistNote);
         setStatusMessage(
           payload.wishlistNotified
-            ? "Your gift hint was saved and your Secret Santa was notified by email!"
-            : "Your gift hint and display name were saved."
+            ? "Your wishlist was saved and your Secret Santa was notified by email!"
+            : "Your wishlist and display name were saved."
         );
         router.refresh();
       }
@@ -158,6 +159,11 @@ export function GroupRoomClient({
     } finally {
       setSavingWishlist(false);
     }
+  }
+
+  async function handleSaveDisplayName(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await saveProfileAndWishlist(wishlistNote);
   }
 
   async function handleAddExclusion(event: React.FormEvent<HTMLFormElement>) {
@@ -482,8 +488,8 @@ export function GroupRoomClient({
             Help your Secret Santa choose a gift you will enjoy.
           </p>
 
-          <form onSubmit={handleSaveWishlist} className="mt-4 space-y-4">
-            <div>
+          <form onSubmit={handleSaveDisplayName} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
               <label
                 htmlFor="room-display-name"
                 className="block text-sm font-semibold text-amber-100"
@@ -501,32 +507,22 @@ export function GroupRoomClient({
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="room-wishlist-note"
-                className="block text-sm font-semibold text-amber-100"
-              >
-                Wishlist &amp; Preferences
-              </label>
-              <textarea
-                id="room-wishlist-note"
-                rows={3}
-                maxLength={400}
-                value={wishlistNote}
-                onChange={(e) => setWishlistNote(e.target.value)}
-                placeholder="e.g. Board games, scented candles, size L hoodies, no nuts"
-                className="mt-1.5 w-full rounded-xl border border-amber-300/30 bg-[#0a2118] px-3.5 py-2.5 text-[#fcf9f2] placeholder:text-amber-100/40"
-              />
-            </div>
-
             <button
               type="submit"
               disabled={savingWishlist}
-              className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-amber-300/40 bg-[#173f2f] px-5 py-2.5 text-sm font-bold text-amber-100 transition-colors hover:bg-[#1f533e] disabled:opacity-65"
+              className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl border border-amber-300/40 bg-[#173f2f] px-5 py-2.5 text-sm font-bold text-amber-100 transition-colors hover:bg-[#1f533e] disabled:opacity-65"
             >
-              {savingWishlist ? "Saving…" : "Save Gift Hint"}
+              {savingWishlist ? "Saving…" : "Save Name"}
             </button>
           </form>
+
+          <div className="mt-5 border-t border-amber-300/15 pt-5">
+            <WishlistBuilder
+              initialRawWishlist={wishlistNote}
+              onSaveSerialized={saveProfileAndWishlist}
+              disabled={savingWishlist}
+            />
+          </div>
         </section>
       </div>
 

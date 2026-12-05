@@ -64,6 +64,7 @@ export default async function RootLayout({
     <html
       lang="en"
       className={`${playfair.variable} ${jakarta.variable} ${berkshire.variable} ${lora.variable}`}
+      suppressHydrationWarning
     >
       <body className="flex min-h-screen min-h-dvh flex-col overflow-x-clip antialiased">
         <a

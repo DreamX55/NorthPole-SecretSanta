@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test --experimental-strip-types src/lib/secret-santa.test.ts src/lib/adversarial.test.ts"
+    "test": "node --test --experimental-strip-types src/lib/secret-santa.test.ts src/lib/adversarial.test.ts src/lib/wishlist.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

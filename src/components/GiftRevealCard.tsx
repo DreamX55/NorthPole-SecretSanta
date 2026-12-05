@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { Eye, EyeOff, Gift, Sparkles } from "lucide-react";
+import { ExternalLink, Eye, EyeOff, Gift, Sparkles } from "lucide-react";
 import type { RevealedMatch } from "@/lib/types";
+import { parseWishlistNote } from "@/lib/wishlist";
 
 interface GiftRevealCardProps {
   groupId: string;
@@ -103,11 +104,41 @@ export function GiftRevealCard({
                 <p className="text-xs font-bold tracking-wide text-emerald-900/75 uppercase">
                   Gift Hint / Wishlist
                 </p>
-                <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[#112a1f]">
-                  {match.receiverWishlist.trim()
-                    ? match.receiverWishlist
-                    : "No wishlist added yet — surprise them with something thoughtful!"}
-                </p>
+                {(() => {
+                  const wishlistItems = parseWishlistNote(match.receiverWishlist);
+                  if (wishlistItems.length === 0) {
+                    return (
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#112a1f]">
+                        No wishlist added yet — surprise them with something thoughtful!
+                      </p>
+                    );
+                  }
+                  return (
+                    <ul className="mt-2 space-y-2">
+                      {wishlistItems.map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex flex-col gap-1 rounded-lg border border-emerald-900/10 bg-white/80 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <span className="text-sm font-medium text-[#112a1f]">
+                            {item.name}
+                          </span>
+                          {item.url && (
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-red-700 underline underline-offset-2 hover:text-red-800"
+                            >
+                              <span>View Link</span>
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            </a>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                })()}
               </div>
             </div>
           </div>

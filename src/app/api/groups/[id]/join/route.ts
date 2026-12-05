@@ -24,7 +24,7 @@ export async function POST(
   }
 
   const displayName = (body.displayName ?? "").trim().slice(0, 60);
-  const wishlistNote = (body.wishlistNote ?? "").trim().slice(0, 400);
+  const wishlistNote = (body.wishlistNote ?? "").trim().slice(0, 4000);
 
   if (!displayName) {
     return NextResponse.json(
