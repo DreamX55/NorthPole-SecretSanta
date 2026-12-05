@@ -62,6 +62,7 @@ export function GroupRoomClient({
 
   const [starting, setStarting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -138,11 +139,18 @@ export function GroupRoomClient({
           wishlistNote: wishlistNote.trim(),
         }),
       });
-      const payload = (await response.json()) as { error?: string };
+      const payload = (await response.json()) as {
+        error?: string;
+        wishlistNotified?: boolean;
+      };
       if (!response.ok) {
         setErrorMessage(payload.error ?? "Could not save your wishlist.");
       } else {
-        setStatusMessage("Your gift hint and display name were saved.");
+        setStatusMessage(
+          payload.wishlistNotified
+            ? "Your gift hint was saved and your Secret Santa was notified by email!"
+            : "Your gift hint and display name were saved."
+        );
         router.refresh();
       }
     } catch {
@@ -239,6 +247,28 @@ export function GroupRoomClient({
       setErrorMessage("Network error while starting Secret Santa.");
       startDialogRef.current?.close();
       setStarting(false);
+    }
+  }
+
+  async function handleLeaveLobby() {
+    setLeaving(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await fetch(`/api/groups/${group.id}/join`, {
+        method: "DELETE",
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setErrorMessage(payload.error ?? "Could not leave this room.");
+        setLeaving(false);
+        return;
+      }
+      router.push("/");
+      router.refresh();
+    } catch {
+      setErrorMessage("Network error while leaving the room.");
+      setLeaving(false);
     }
   }
 
@@ -703,6 +733,34 @@ export function GroupRoomClient({
               </button>
             </div>
           </dialog>
+        </section>
+      )}
+
+      {!isHost && group.status === "lobby" && (
+        <section
+          aria-labelledby="leave-group-heading"
+          className="flex flex-col gap-3 rounded-2xl border border-amber-300/20 bg-[#0a2118]/85 p-5 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div>
+            <h2
+              id="leave-group-heading"
+              className="text-sm font-bold text-amber-100"
+            >
+              Leave This Lobby
+            </h2>
+            <p className="mt-0.5 text-xs text-amber-100/75">
+              You can step out of this group anytime before the host starts the draw.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={leaving}
+            onClick={handleLeaveLobby}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-amber-300/35 bg-[#173f2f] px-4 py-2 text-sm font-bold text-amber-100 transition-colors hover:bg-[#1f533e] disabled:opacity-60"
+          >
+            {leaving ? "Leaving…" : "Leave Lobby"}
+          </button>
         </section>
       )}
 

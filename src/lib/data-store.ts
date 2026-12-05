@@ -8,6 +8,7 @@ import { generateInviteCode } from "@/lib/invite-code";
 import { generateSecretSantaPairs } from "@/lib/secret-santa";
 import {
   notifyGameStarted,
+  notifyWishlistUpdated,
   type EmailNotificationSummary,
 } from "@/lib/notifications/email";
 import {
@@ -475,7 +476,13 @@ export async function joinOrUpdateMember(input: {
   user: SessionUser;
   displayName: string;
   wishlistNote: string;
-}): Promise<{ member: GroupMember; created: boolean }> {
+  appOrigin?: string;
+}): Promise<{ member: GroupMember; created: boolean; wishlistNotified: boolean }> {
+  const origin =
+    input.appOrigin ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "https://northpole-secretsanta.vercel.app";
+
   if (isSandboxMode()) {
     const db = readSandboxDb();
     const group = db.groups.find((g) => g.id === input.groupId);
@@ -495,10 +502,32 @@ export async function joinOrUpdateMember(input: {
     }
 
     if (existing) {
+      const wishlistChanged =
+        group.status === "started" && existing.wishlist_note !== input.wishlistNote;
       existing.display_name = input.displayName;
       existing.wishlist_note = input.wishlistNote;
       writeSandboxDb(db);
-      return { member: existing, created: false };
+
+      let wishlistNotified = false;
+      if (wishlistChanged) {
+        const assignment = db.assignments.find(
+          (a) => a.group_id === input.groupId && a.receiver_id === input.user.id
+        );
+        const santaProfile = assignment
+          ? db.profiles.find((p) => p.id === assignment.giver_id)
+          : null;
+        if (santaProfile?.email) {
+          const emailResult = await notifyWishlistUpdated({
+            groupId: input.groupId,
+            groupName: group.name,
+            appOrigin: origin,
+            santaEmail: santaProfile.email,
+          });
+          wishlistNotified = emailResult.sent > 0;
+        }
+      }
+
+      return { member: existing, created: false, wishlistNotified };
     }
 
     const member: GroupMember = {
@@ -511,7 +540,7 @@ export async function joinOrUpdateMember(input: {
     };
     db.group_members.push(member);
     writeSandboxDb(db);
-    return { member, created: true };
+    return { member, created: true, wishlistNotified: false };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -528,22 +557,24 @@ export async function joinOrUpdateMember(input: {
   const admin = createAdminSupabaseClient();
   await ensureUserProfile(admin, authUser);
 
-  const { data: group, error: groupError } = await admin
-    .from("groups")
-    .select("id, status")
-    .eq("id", input.groupId)
-    .single();
+  const [{ data: group, error: groupError }, { data: existingMember }] =
+    await Promise.all([
+      admin
+        .from("groups")
+        .select("id, name, status")
+        .eq("id", input.groupId)
+        .single(),
+      admin
+        .from("group_members")
+        .select("id, wishlist_note")
+        .eq("group_id", input.groupId)
+        .eq("user_id", authUser.id)
+        .maybeSingle(),
+    ]);
 
   if (groupError || !group) {
     throw new StoreError("Group not found.", 404);
   }
-
-  const { data: existingMember } = await admin
-    .from("group_members")
-    .select("id")
-    .eq("group_id", input.groupId)
-    .eq("user_id", authUser.id)
-    .maybeSingle();
 
   if (!existingMember && group.status !== "lobby") {
     throw new StoreError(
@@ -551,6 +582,11 @@ export async function joinOrUpdateMember(input: {
       409
     );
   }
+
+  const wishlistChanged =
+    Boolean(existingMember) &&
+    group.status === "started" &&
+    (existingMember?.wishlist_note ?? "") !== input.wishlistNote;
 
   const { data: member, error: upsertError } = await admin
     .from("group_members")
@@ -570,7 +606,39 @@ export async function joinOrUpdateMember(input: {
     throw new StoreError(upsertError?.message ?? "Could not save member.", 500);
   }
 
-  return { member: member as GroupMember, created: !existingMember };
+  let wishlistNotified = false;
+  if (wishlistChanged) {
+    const { data: assignment } = await admin
+      .from("assignments")
+      .select("giver_id")
+      .eq("group_id", input.groupId)
+      .eq("receiver_id", authUser.id)
+      .maybeSingle();
+
+    if (assignment?.giver_id) {
+      const { data: santaProfile } = await admin
+        .from("profiles")
+        .select("email")
+        .eq("id", assignment.giver_id)
+        .maybeSingle();
+
+      if (santaProfile?.email) {
+        const emailResult = await notifyWishlistUpdated({
+          groupId: input.groupId,
+          groupName: group.name,
+          appOrigin: origin,
+          santaEmail: santaProfile.email,
+        });
+        wishlistNotified = emailResult.sent > 0;
+      }
+    }
+  }
+
+  return {
+    member: member as GroupMember,
+    created: !existingMember,
+    wishlistNotified,
+  };
 }
 
 export async function addGroupExclusion(input: {
@@ -839,14 +907,30 @@ export async function startGroupSecretSanta(input: {
     group.status = "started";
     group.started_at = now;
     writeSandboxDb(db);
+
+    const recipients = members.map((m) => {
+      const profile = db.profiles.find((p) => p.id === m.user_id);
+      return {
+        email: profile?.email ?? "",
+        displayName: m.display_name,
+      };
+    });
+
+    const origin =
+      input.appOrigin ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      "http://localhost:3000";
+
+    const emailNotifications = await notifyGameStarted({
+      groupId: input.groupId,
+      groupName: group.name,
+      appOrigin: origin,
+      recipients,
+    });
+
     return {
       assignedCount: pairs.length,
-      emailNotifications: {
-        configured: false,
-        sent: 0,
-        failed: 0,
-        skipped: members.length,
-      },
+      emailNotifications,
     };
   }
 
@@ -984,6 +1068,88 @@ export async function markMatchRevealed(input: {
 
   if (error) throw new StoreError(error.message, 500);
   return data?.revealed_at ?? null;
+}
+
+export async function leaveGroupInLobby(input: {
+  groupId: string;
+  userId: string;
+}): Promise<void> {
+  if (isSandboxMode()) {
+    const db = readSandboxDb();
+    const group = db.groups.find((g) => g.id === input.groupId);
+    if (!group) throw new StoreError("Group not found.", 404);
+    if (group.host_id === input.userId) {
+      throw new StoreError(
+        "The host cannot leave the room. Delete the group instead.",
+        400
+      );
+    }
+    if (group.status !== "lobby") {
+      throw new StoreError(
+        "You cannot leave after Secret Santa has started.",
+        409
+      );
+    }
+
+    const exists = db.group_members.some(
+      (m) => m.group_id === input.groupId && m.user_id === input.userId
+    );
+    if (!exists) {
+      throw new StoreError("You are not a member of this group.", 404);
+    }
+
+    db.group_members = db.group_members.filter(
+      (m) => !(m.group_id === input.groupId && m.user_id === input.userId)
+    );
+    db.exclusions = db.exclusions.filter(
+      (e) =>
+        !(
+          e.group_id === input.groupId &&
+          (e.giver_id === input.userId || e.blocked_receiver_id === input.userId)
+        )
+    );
+    writeSandboxDb(db);
+    return;
+  }
+
+  const admin = createAdminSupabaseClient();
+  const { data: group, error: groupError } = await admin
+    .from("groups")
+    .select("id, host_id, status")
+    .eq("id", input.groupId)
+    .single();
+
+  if (groupError || !group) throw new StoreError("Group not found.", 404);
+  if (group.host_id === input.userId) {
+    throw new StoreError(
+      "The host cannot leave the room. Delete the group instead.",
+      400
+    );
+  }
+  if (group.status !== "lobby") {
+    throw new StoreError(
+      "You cannot leave after Secret Santa has started.",
+      409
+    );
+  }
+
+  const { data: deleted, error: deleteError } = await admin
+    .from("group_members")
+    .delete()
+    .eq("group_id", input.groupId)
+    .eq("user_id", input.userId)
+    .select("id");
+
+  if (deleteError) throw new StoreError(deleteError.message, 500);
+  if (!deleted || deleted.length === 0) {
+    throw new StoreError("You are not a member of this group.", 404);
+  }
+
+  await admin
+    .from("exclusions")
+    .delete()
+    .eq("group_id", input.groupId)
+    .or(`giver_id.eq.${input.userId},blocked_receiver_id.eq.${input.userId}`);
 }
 
 export async function deleteGroupByHost(input: {

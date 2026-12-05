@@ -154,8 +154,18 @@ async function runTests() {
       body: { displayName: player.user.full_name, wishlistNote: note },
     });
     assert.equal(joinRes.status, 201);
+    assert.equal(joinRes.json.wishlistNotified, false);
   }
-  console.log("PASS 4: Join validation, 404 handling, and multi-member join verified.");
+
+  // Updating wishlist BEFORE draw sends 0 wishlist_updated emails
+  const preDrawWishlist = await apiRequest(`/api/groups/${group.id}/join`, {
+    method: "POST",
+    cookie: alice.cookie,
+    body: { displayName: "QA Alice", wishlistNote: "Books & Matcha" },
+  });
+  assert.equal(preDrawWishlist.status, 200);
+  assert.equal(preDrawWishlist.json.wishlistNotified, false);
+  console.log("PASS 4: Join validation, 404 handling, and pre-draw wishlist updates verified.");
 
   // 8. Non-host cannot manage exclusions or start draw
   assert.equal(
@@ -238,13 +248,33 @@ async function runTests() {
   });
   console.log("PASS 6: Impossible exclusions detected cleanly without corrupting lobby.");
 
-  // 11. Host starts Secret Santa
+  // 11. Host starts Secret Santa -> verify game_started emails sent to ALL 4 room members
   const startRes = await apiRequest(`/api/groups/${group.id}/start`, {
     method: "POST",
     cookie: host.cookie,
   });
   assert.equal(startRes.status, 200);
   assert.equal(startRes.json.assignedCount, 4);
+  assert.equal(startRes.json.emailNotifications.sent, 4);
+
+  const outboxAfterStart = await apiRequest("/api/sandbox/outbox");
+  assert.equal(outboxAfterStart.status, 200);
+  const startEmails = outboxAfterStart.json.emails.filter(
+    (e) => e.kind === "game_started" && e.groupId === group.id
+  );
+  assert.equal(startEmails.length, 4);
+  const emailedAddresses = new Set(startEmails.map((e) => e.toEmail));
+  for (const expectedEmail of [
+    "qa.host@gmail.com",
+    "qa.alice@gmail.com",
+    "qa.bob@gmail.com",
+    "qa.charlie@gmail.com",
+  ]) {
+    assert.ok(emailedAddresses.has(expectedEmail), `Missing start email for ${expectedEmail}`);
+  }
+  for (const mail of startEmails) {
+    assert.ok(mail.text.includes(`/groups/${group.id}`));
+  }
 
   // 12. Double-start blocked
   const doubleStart = await apiRequest(`/api/groups/${group.id}/start`, {
@@ -253,7 +283,7 @@ async function runTests() {
   });
   assert.equal(doubleStart.status, 409);
 
-  // 13. Late join by outsider blocked with 409, existing wishlist update allowed with 200
+  // 13. Late join by outsider blocked with 409; existing wishlist update notifies ONLY Alice's Secret Santa
   const lateJoin = await apiRequest(`/api/groups/${group.id}/join`, {
     method: "POST",
     cookie: outsider.cookie,
@@ -267,6 +297,26 @@ async function runTests() {
     body: { displayName: "QA Alice", wishlistNote: "Updated: Earl Grey" },
   });
   assert.equal(lateWishlist.status, 200);
+  assert.equal(lateWishlist.json.wishlistNotified, true);
+
+  // Saving unchanged wishlist again must NOT send a duplicate email
+  const unchangedWishlist = await apiRequest(`/api/groups/${group.id}/join`, {
+    method: "POST",
+    cookie: alice.cookie,
+    body: { displayName: "QA Alice", wishlistNote: "Updated: Earl Grey" },
+  });
+  assert.equal(unchangedWishlist.status, 200);
+  assert.equal(unchangedWishlist.json.wishlistNotified, false);
+
+  const outboxAfterWishlist = await apiRequest("/api/sandbox/outbox");
+  const wishlistEmails = outboxAfterWishlist.json.emails.filter(
+    (e) => e.kind === "wishlist_updated" && e.groupId === group.id
+  );
+  assert.equal(wishlistEmails.length, 1);
+  assert.notEqual(wishlistEmails[0].toEmail, "qa.alice@gmail.com");
+  assert.notEqual(wishlistEmails[0].toEmail, "qa.bob@gmail.com"); // Bob & Alice are mutually excluded
+  assert.ok(wishlistEmails[0].text.includes(`/groups/${group.id}`));
+  assert.equal(wishlistEmails[0].text.includes("QA Alice"), false);
 
   // 14. Exclusions locked after start
   const lateExcl = await apiRequest(`/api/groups/${group.id}/exclusions`, {
@@ -277,17 +327,42 @@ async function runTests() {
   assert.equal(lateExcl.status, 409);
   console.log("PASS 7: Lobby lock, double-start guard, and post-start exclusion lock verified.");
 
-  // 15. SSR HTML check: outsider redirected to /join without leaking room data, Alice sees ONLY her match
+  // 15. SSR HTML & RSC payload leak check + security headers + forged-ID IDOR checks
   const outsiderPage = await apiRequest(`/groups/${group.id}`, { cookie: outsider.cookie });
   assert.ok(outsiderPage.status === 307 || outsiderPage.status === 200);
+  assert.equal(outsiderPage.headers.get("x-frame-options"), "DENY");
+  assert.equal(outsiderPage.headers.get("x-content-type-options"), "nosniff");
+  assert.match(outsiderPage.headers.get("cache-control") ?? "", /no-store/);
   if (outsiderPage.status === 200) {
     assert.ok(outsiderPage.text.includes(`/join/${group.invite_code}`));
     assert.equal(outsiderPage.text.includes("QA Alice"), false);
   }
 
+  // Forged hostId/userId in body still blocked for non-host
+  const forgedStart = await apiRequest(`/api/groups/${group.id}/start`, {
+    method: "POST",
+    cookie: alice.cookie,
+    body: { hostId: host.user.id, userId: host.user.id },
+  });
+  assert.equal(forgedStart.status, 403);
+
+  // Outsider cannot reveal Alice's match by passing giverId
+  const outsiderReveal = await apiRequest(`/api/groups/${group.id}/reveal`, {
+    method: "POST",
+    cookie: outsider.cookie,
+    body: { giverId: alice.user.id },
+  });
+  assert.equal(outsiderReveal.status, 200);
+  assert.equal(outsiderReveal.json.revealedAt, null);
+
+  // Alice's SSR HTML/RSC payload escapes XSS and leaks zero emails or host exclusions
   const alicePage = await apiRequest(`/groups/${group.id}`, { cookie: alice.cookie });
   assert.equal(alicePage.status, 200);
   assert.equal(alicePage.text.includes("<script>alert('xss')</script>"), false);
+  assert.equal(alicePage.text.includes("qa.bob@gmail.com"), false);
+  assert.equal(alicePage.text.includes("qa.charlie@gmail.com"), false);
+  assert.equal(alicePage.text.includes("qa.host@gmail.com"), false);
+  assert.equal(alicePage.text.includes(`"exclusions":[{`), false);
 
   const revealRes = await apiRequest(`/api/groups/${group.id}/reveal`, {
     method: "POST",
@@ -295,9 +370,15 @@ async function runTests() {
   });
   assert.equal(revealRes.status, 200);
   assert.ok(revealRes.json.revealedAt);
-  console.log("PASS 8: HTML XSS escaping, outsider redirect, and match reveal verified.");
+  console.log("PASS 8: Security headers, RSC leak checks, forged-ID IDOR, and match reveal verified.");
 
-  // 16. Host-only delete group check
+  // 16. Post-start leave blocked (409) + host-only delete group check
+  const lateLeave = await apiRequest(`/api/groups/${group.id}/join`, {
+    method: "DELETE",
+    cookie: alice.cookie,
+  });
+  assert.equal(lateLeave.status, 409);
+
   const nonHostDelete = await apiRequest(`/api/groups/${group.id}`, {
     method: "DELETE",
     cookie: alice.cookie,

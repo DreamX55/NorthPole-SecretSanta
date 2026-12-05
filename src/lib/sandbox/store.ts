@@ -21,12 +21,24 @@ export interface SandboxAssignment {
   created_at: string;
 }
 
+export interface SandboxEmailLog {
+  id: string;
+  kind: "game_started" | "wishlist_updated";
+  groupId: string;
+  toEmail: string;
+  subject: string;
+  text: string;
+  roomUrl: string;
+  createdAt: string;
+}
+
 export interface SandboxDatabase {
   profiles: Profile[];
   groups: SecretSantaGroup[];
   group_members: GroupMember[];
   exclusions: GroupExclusion[];
   assignments: SandboxAssignment[];
+  emails: SandboxEmailLog[];
 }
 
 export function isSandboxMode(): boolean {
@@ -97,6 +109,7 @@ function createInitialDatabase(): SandboxDatabase {
     group_members,
     exclusions: [],
     assignments: [],
+    emails: [],
   };
 }
 
@@ -110,12 +123,36 @@ export function readSandboxDb(): SandboxDatabase {
 
   try {
     const raw = readFileSync(dbPath, "utf8");
-    return JSON.parse(raw) as SandboxDatabase;
+    const parsed = JSON.parse(raw) as Partial<SandboxDatabase>;
+    return {
+      profiles: parsed.profiles ?? [],
+      groups: parsed.groups ?? [],
+      group_members: parsed.group_members ?? [],
+      exclusions: parsed.exclusions ?? [],
+      assignments: parsed.assignments ?? [],
+      emails: parsed.emails ?? [],
+    };
   } catch {
     const initial = createInitialDatabase();
     writeSandboxDb(initial);
     return initial;
   }
+}
+
+export function appendSandboxEmails(
+  entries: Omit<SandboxEmailLog, "id" | "createdAt">[]
+): void {
+  if (entries.length === 0) return;
+  const db = readSandboxDb();
+  const now = new Date().toISOString();
+  for (const entry of entries) {
+    db.emails.push({
+      ...entry,
+      id: randomUUID(),
+      createdAt: now,
+    });
+  }
+  writeSandboxDb(db);
 }
 
 export function writeSandboxDb(db: SandboxDatabase): void {
