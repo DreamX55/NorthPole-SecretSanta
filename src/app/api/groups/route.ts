@@ -45,6 +45,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const appOrigin =
+    process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+
   try {
     const group = await createGroupForUser({
       user,
@@ -54,6 +57,7 @@ export async function POST(request: NextRequest) {
       exchangeDate: body.exchangeDate,
       hostDisplayName,
       hostWishlist: body.hostWishlist,
+      appOrigin,
     });
     return NextResponse.json({ group }, { status: 201 });
   } catch (err) {

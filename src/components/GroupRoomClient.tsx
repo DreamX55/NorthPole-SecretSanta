@@ -8,6 +8,7 @@ import {
   Calendar,
   Coins,
   Crown,
+  Pencil,
   Play,
   RefreshCw,
   ShieldAlert,
@@ -64,12 +65,17 @@ export function GroupRoomClient({
   const [starting, setStarting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [savingRoomDetails, setSavingRoomDetails] = useState(false);
+  const [editBudget, setEditBudget] = useState(group.budget ?? "");
+  const [editDate, setEditDate] = useState(group.exchange_date ?? "");
+  const [editDescription, setEditDescription] = useState(group.description ?? "");
   const [refreshing, setRefreshing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const startDialogRef = useRef<HTMLDialogElement>(null);
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
+  const editRoomDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     if (isSandbox) {
@@ -278,6 +284,49 @@ export function GroupRoomClient({
     }
   }
 
+  async function handleSaveRoomDetails(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSavingRoomDetails(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    try {
+      const response = await fetch(`/api/groups/${group.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          budget: editBudget.trim(),
+          exchangeDate: editDate || null,
+          description: editDescription.trim(),
+        }),
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        emailNotifications?: { sent: number };
+      };
+      if (!response.ok) {
+        setErrorMessage(payload.error ?? "Could not update room details.");
+        editRoomDialogRef.current?.close();
+        setSavingRoomDetails(false);
+        return;
+      }
+
+      editRoomDialogRef.current?.close();
+      setSavingRoomDetails(false);
+      const sentCount = payload.emailNotifications?.sent ?? 0;
+      setStatusMessage(
+        sentCount > 0
+          ? `Room details updated and ${sentCount} member(s) notified by email.`
+          : "Room details updated."
+      );
+      router.refresh();
+    } catch {
+      setErrorMessage("Network error while updating room details.");
+      editRoomDialogRef.current?.close();
+      setSavingRoomDetails(false);
+    }
+  }
+
   async function handleConfirmDelete() {
     setDeleting(true);
     setErrorMessage(null);
@@ -361,18 +410,125 @@ export function GroupRoomClient({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleRefresh}
-            className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-amber-200/30 bg-[#153a2b] px-4 py-2 text-xs font-semibold text-amber-100 transition-colors hover:bg-[#1c4b38]"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />
-            <span>Refresh Room</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start">
+            {isHost && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditBudget(group.budget ?? "");
+                  setEditDate(group.exchange_date ?? "");
+                  setEditDescription(group.description ?? "");
+                  editRoomDialogRef.current?.showModal();
+                }}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-300/35 bg-[#1a4332] px-4 py-2 text-xs font-semibold text-amber-100 transition-colors hover:bg-[#235842]"
+              >
+                <Pencil className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                <span>{group.budget ? "Edit Budget / Date" : "Add Budget / Date"}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleRefresh}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-200/30 bg-[#153a2b] px-4 py-2 text-xs font-semibold text-amber-100 transition-colors hover:bg-[#1c4b38]"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              <span>Refresh Room</span>
+            </button>
+          </div>
         </div>
+
+        {isHost && (
+          <dialog
+            ref={editRoomDialogRef}
+            aria-labelledby="edit-room-dialog-title"
+            className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-amber-300/35 bg-[#0f2b20] p-6 text-[#fcf9f2] shadow-2xl"
+          >
+            <h1
+              id="edit-room-dialog-title"
+              className="font-display text-2xl font-bold text-[#fcf9f2]"
+            >
+              Edit Room Details
+            </h1>
+            <p className="mt-1.5 text-xs leading-relaxed text-amber-100/80">
+              Changing the budget or exchange date emails everyone in this room automatically.
+            </p>
+
+            <form onSubmit={handleSaveRoomDetails} className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="edit-room-budget"
+                  className="block text-sm font-semibold text-amber-100"
+                >
+                  Gift Budget
+                </label>
+                <input
+                  id="edit-room-budget"
+                  type="text"
+                  maxLength={60}
+                  value={editBudget}
+                  onChange={(e) => setEditBudget(e.target.value)}
+                  placeholder="e.g. ₹500 or $20"
+                  className="mt-1.5 min-h-12 w-full rounded-xl border border-amber-300/30 bg-[#091e16] px-3.5 py-2 text-[#fcf9f2] placeholder:text-amber-100/40"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="edit-room-date"
+                  className="block text-sm font-semibold text-amber-100"
+                >
+                  Exchange Date
+                </label>
+                <input
+                  id="edit-room-date"
+                  type="date"
+                  value={editDate}
+                  onChange={(e) => setEditDate(e.target.value)}
+                  className="mt-1.5 min-h-12 w-full rounded-xl border border-amber-300/30 bg-[#091e16] px-3.5 py-2 text-[#fcf9f2]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="edit-room-description"
+                  className="block text-sm font-semibold text-amber-100"
+                >
+                  Room Note
+                </label>
+                <textarea
+                  id="edit-room-description"
+                  rows={2}
+                  maxLength={300}
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-amber-300/30 bg-[#091e16] px-3.5 py-2.5 text-[#fcf9f2]"
+                />
+              </div>
+
+              <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => editRoomDialogRef.current?.close()}
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-amber-200/30 bg-[#173f2f] px-5 py-2.5 text-sm font-semibold text-amber-100 transition-colors hover:bg-[#1f503c] sm:w-auto"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingRoomDetails}
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl bg-red-700 px-5 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-red-800 disabled:opacity-65"
+                >
+                  {savingRoomDetails ? "Saving…" : "Save Details"}
+                </button>
+              </div>
+            </form>
+          </dialog>
+        )}
       </section>
 
       {errorMessage && (

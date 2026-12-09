@@ -8,8 +8,12 @@ import { generateInviteCode } from "@/lib/invite-code";
 import { generateSecretSantaPairs } from "@/lib/secret-santa";
 import {
   notifyGameStarted,
+  notifyRoomCreated,
+  notifyRoomDeleted,
+  notifyRoomUpdated,
   notifyWishlistUpdated,
   type EmailNotificationSummary,
+  type EmailRecipient,
 } from "@/lib/notifications/email";
 import {
   isSandboxMode,
@@ -134,7 +138,13 @@ export async function createGroupForUser(input: {
   exchangeDate?: string;
   hostDisplayName: string;
   hostWishlist?: string;
+  appOrigin?: string;
 }): Promise<SecretSantaGroup> {
+  const appOrigin =
+    input.appOrigin ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "http://localhost:3000";
+
   if (isSandboxMode()) {
     const db = readSandboxDb();
     const existingCodes = new Set(db.groups.map((g) => g.invite_code));
@@ -162,13 +172,23 @@ export async function createGroupForUser(input: {
       group_id: group.id,
       user_id: input.user.id,
       display_name: input.hostDisplayName,
-      wishlist_note: (input.hostWishlist ?? "").trim().slice(0, 400),
+      wishlist_note: (input.hostWishlist ?? "").trim().slice(0, 4000),
       joined_at: now,
     };
 
     db.groups.push(group);
     db.group_members.push(member);
     writeSandboxDb(db);
+
+    await notifyRoomCreated({
+      groupId: group.id,
+      groupName: group.name,
+      inviteCode: group.invite_code,
+      appOrigin,
+      hostEmail: input.user.email,
+      hostName: input.hostDisplayName,
+    });
+
     return group;
   }
 
@@ -220,13 +240,22 @@ export async function createGroupForUser(input: {
     group_id: createdGroup.id,
     user_id: authUser.id,
     display_name: input.hostDisplayName,
-    wishlist_note: (input.hostWishlist ?? "").trim().slice(0, 400),
+    wishlist_note: (input.hostWishlist ?? "").trim().slice(0, 4000),
   });
 
   if (memberError) {
     await admin.from("groups").delete().eq("id", createdGroup.id);
     throw new StoreError(memberError.message, 500);
   }
+
+  await notifyRoomCreated({
+    groupId: createdGroup.id,
+    groupName: createdGroup.name,
+    inviteCode: createdGroup.invite_code,
+    appOrigin,
+    hostEmail: input.user.email,
+    hostName: input.hostDisplayName,
+  });
 
   return createdGroup;
 }
@@ -1152,10 +1181,164 @@ export async function leaveGroupInLobby(input: {
     .or(`giver_id.eq.${input.userId},blocked_receiver_id.eq.${input.userId}`);
 }
 
+async function loadSupabaseGroupRecipients(
+  admin: ReturnType<typeof createAdminSupabaseClient>,
+  groupId: string
+): Promise<EmailRecipient[]> {
+  interface RawRecipientRow {
+    display_name: string;
+    profiles: { email: string } | { email: string }[] | null;
+  }
+
+  const { data } = await admin
+    .from("group_members")
+    .select("display_name, profiles(email)")
+    .eq("group_id", groupId);
+
+  return ((data ?? []) as RawRecipientRow[]).map((row) => {
+    const profileObj = Array.isArray(row.profiles)
+      ? row.profiles[0]
+      : row.profiles;
+    return {
+      displayName: row.display_name,
+      email: profileObj?.email ?? "",
+    };
+  });
+}
+
+export async function updateGroupDetailsByHost(input: {
+  groupId: string;
+  hostId: string;
+  budget: string;
+  exchangeDate: string | null;
+  description?: string;
+  appOrigin: string;
+}): Promise<{
+  group: SecretSantaGroup;
+  emailNotifications: EmailNotificationSummary;
+}> {
+  const nextBudget = input.budget.trim().slice(0, 60);
+  const nextDate = input.exchangeDate ? input.exchangeDate : null;
+
+  if (isSandboxMode()) {
+    const db = readSandboxDb();
+    const group = db.groups.find((g) => g.id === input.groupId);
+    if (!group) throw new StoreError("Group not found.", 404);
+    if (group.host_id !== input.hostId) {
+      throw new StoreError("Only the group host can update room details.", 403);
+    }
+
+    const budgetChanged = (group.budget ?? "") !== nextBudget;
+    const dateChanged = (group.exchange_date ?? null) !== nextDate;
+
+    group.budget = nextBudget;
+    group.exchange_date = nextDate;
+    if (input.description !== undefined) {
+      group.description = input.description.trim().slice(0, 300);
+    }
+    writeSandboxDb(db);
+
+    let emailNotifications: EmailNotificationSummary = {
+      configured: true,
+      sent: 0,
+      failed: 0,
+      skipped: 0,
+    };
+
+    if (budgetChanged || dateChanged) {
+      const recipients: EmailRecipient[] = db.group_members
+        .filter((m) => m.group_id === input.groupId)
+        .map((m) => {
+          const profile = db.profiles.find((p) => p.id === m.user_id);
+          return {
+            displayName: m.display_name,
+            email: profile?.email ?? "",
+          };
+        });
+
+      emailNotifications = await notifyRoomUpdated({
+        groupId: group.id,
+        groupName: group.name,
+        appOrigin: input.appOrigin,
+        budget: nextBudget,
+        exchangeDate: nextDate,
+        budgetChanged,
+        dateChanged,
+        recipients,
+      });
+    }
+
+    return { group, emailNotifications };
+  }
+
+  const admin = createAdminSupabaseClient();
+  const { data: existing, error: groupError } = await admin
+    .from("groups")
+    .select("*")
+    .eq("id", input.groupId)
+    .maybeSingle();
+
+  if (groupError || !existing) throw new StoreError("Group not found.", 404);
+  if (existing.host_id !== input.hostId) {
+    throw new StoreError("Only the group host can update room details.", 403);
+  }
+
+  const budgetChanged = (existing.budget ?? "") !== nextBudget;
+  const dateChanged = (existing.exchange_date ?? null) !== nextDate;
+  const nextDescription =
+    input.description !== undefined
+      ? input.description.trim().slice(0, 300)
+      : existing.description;
+
+  const { data: updated, error: updateError } = await admin
+    .from("groups")
+    .update({
+      budget: nextBudget,
+      exchange_date: nextDate,
+      description: nextDescription,
+    })
+    .eq("id", input.groupId)
+    .select("*")
+    .single();
+
+  if (updateError || !updated) {
+    throw new StoreError(updateError?.message ?? "Could not update room.", 500);
+  }
+
+  let emailNotifications: EmailNotificationSummary = {
+    configured: Boolean(process.env.RESEND_API_KEY?.trim()),
+    sent: 0,
+    failed: 0,
+    skipped: 0,
+  };
+
+  if (budgetChanged || dateChanged) {
+    const recipients = await loadSupabaseGroupRecipients(admin, input.groupId);
+    emailNotifications = await notifyRoomUpdated({
+      groupId: updated.id,
+      groupName: updated.name,
+      appOrigin: input.appOrigin,
+      budget: nextBudget,
+      exchangeDate: nextDate,
+      budgetChanged,
+      dateChanged,
+      recipients,
+    });
+  }
+
+  return { group: updated as SecretSantaGroup, emailNotifications };
+}
+
 export async function deleteGroupByHost(input: {
   groupId: string;
   hostId: string;
-}): Promise<void> {
+  appOrigin?: string;
+}): Promise<EmailNotificationSummary> {
+  const appOrigin =
+    input.appOrigin ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "http://localhost:3000";
+
   if (isSandboxMode()) {
     const db = readSandboxDb();
     const group = db.groups.find((g) => g.id === input.groupId);
@@ -1164,18 +1347,34 @@ export async function deleteGroupByHost(input: {
       throw new StoreError("Only the group host can delete this group.", 403);
     }
 
+    const recipients: EmailRecipient[] = db.group_members
+      .filter((m) => m.group_id === input.groupId)
+      .map((m) => {
+        const profile = db.profiles.find((p) => p.id === m.user_id);
+        return {
+          displayName: m.display_name,
+          email: profile?.email ?? "",
+        };
+      });
+
     db.groups = db.groups.filter((g) => g.id !== input.groupId);
     db.group_members = db.group_members.filter((m) => m.group_id !== input.groupId);
     db.exclusions = db.exclusions.filter((e) => e.group_id !== input.groupId);
     db.assignments = db.assignments.filter((a) => a.group_id !== input.groupId);
     writeSandboxDb(db);
-    return;
+
+    return notifyRoomDeleted({
+      groupId: group.id,
+      groupName: group.name,
+      appOrigin,
+      recipients,
+    });
   }
 
   const admin = createAdminSupabaseClient();
   const { data: group, error: groupError } = await admin
     .from("groups")
-    .select("id, host_id")
+    .select("id, name, host_id")
     .eq("id", input.groupId)
     .maybeSingle();
 
@@ -1183,6 +1382,8 @@ export async function deleteGroupByHost(input: {
   if (group.host_id !== input.hostId) {
     throw new StoreError("Only the group host can delete this group.", 403);
   }
+
+  const recipients = await loadSupabaseGroupRecipients(admin, input.groupId);
 
   const { error: deleteError } = await admin
     .from("groups")
@@ -1192,4 +1393,11 @@ export async function deleteGroupByHost(input: {
   if (deleteError) {
     throw new StoreError(deleteError.message, 500);
   }
+
+  return notifyRoomDeleted({
+    groupId: group.id,
+    groupName: group.name,
+    appOrigin,
+    recipients,
+  });
 }

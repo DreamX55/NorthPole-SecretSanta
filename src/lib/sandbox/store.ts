@@ -21,9 +21,16 @@ export interface SandboxAssignment {
   created_at: string;
 }
 
+export type EmailNotificationKind =
+  | "game_started"
+  | "wishlist_updated"
+  | "room_created"
+  | "room_updated"
+  | "room_deleted";
+
 export interface SandboxEmailLog {
   id: string;
-  kind: "game_started" | "wishlist_updated";
+  kind: EmailNotificationKind;
   groupId: string;
   toEmail: string;
   subject: string;

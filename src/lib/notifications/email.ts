@@ -1,4 +1,8 @@
-import { appendSandboxEmails, isSandboxMode } from "@/lib/sandbox/store";
+import {
+  appendSandboxEmails,
+  isSandboxMode,
+  type EmailNotificationKind,
+} from "@/lib/sandbox/store";
 
 export interface EmailRecipient {
   email: string;
@@ -13,7 +17,7 @@ export interface EmailNotificationSummary {
 }
 
 interface OutgoingEmail {
-  kind: "game_started" | "wishlist_updated";
+  kind: EmailNotificationKind;
   groupId: string;
   toEmail: string;
   subject: string;
@@ -29,6 +33,29 @@ function escapeHtml(text: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function buildFestiveEmailHtml(input: {
+  title: string;
+  bodyHtml: string;
+  buttonLabel: string;
+  buttonUrl: string;
+  footerText: string;
+}): string {
+  return `
+    <div style="font-family: system-ui, -apple-system, sans-serif; background:#091e16; color:#fcf9f2; padding:24px; border-radius:16px; max-width:520px; margin:0 auto;">
+      <h1 style="color:#fcd34d; font-size:22px; margin:0 0 12px;">${escapeHtml(input.title)}</h1>
+      ${input.bodyHtml}
+      <p style="margin:0 0 20px;">
+        <a href="${input.buttonUrl}" style="display:inline-block; background:#b91c1c; color:#ffffff; text-decoration:none; font-weight:700; padding:12px 20px; border-radius:10px;">
+          ${escapeHtml(input.buttonLabel)}
+        </a>
+      </p>
+      <p style="font-size:12px; color:#fde68a; opacity:0.8; margin:0;">
+        ${escapeHtml(input.footerText)}
+      </p>
+    </div>
+  `;
 }
 
 async function dispatchEmailBatch(
@@ -114,6 +141,151 @@ async function dispatchEmailBatch(
   };
 }
 
+export async function notifyRoomCreated(input: {
+  groupId: string;
+  groupName: string;
+  inviteCode: string;
+  appOrigin: string;
+  hostEmail: string;
+  hostName: string;
+}): Promise<EmailNotificationSummary> {
+  if (!input.hostEmail?.trim()) {
+    return { configured: false, sent: 0, failed: 0, skipped: 1 };
+  }
+
+  const cleanOrigin = input.appOrigin.replace(/\/+$/, "");
+  const roomUrl = `${cleanOrigin}/groups/${input.groupId}`;
+  const safeName = escapeHtml(input.hostName || "Friend");
+  const safeGroupName = escapeHtml(input.groupName);
+  const safeCode = escapeHtml(input.inviteCode);
+
+  return dispatchEmailBatch([
+    {
+      kind: "room_created",
+      groupId: input.groupId,
+      toEmail: input.hostEmail,
+      subject: `Your Secret Santa room "${input.groupName}" is ready!`,
+      roomUrl,
+      html: buildFestiveEmailHtml({
+        title: "Secret Santa Room Created!",
+        bodyHtml: `
+          <p style="line-height:1.6; margin:0 0 12px;">Hi ${safeName},</p>
+          <p style="line-height:1.6; margin:0 0 18px;">
+            Your Secret Santa room <strong>${safeGroupName}</strong> (invite code <strong>${safeCode}</strong>) is ready on Secret Giftie. Share the invite link with your friends and view your Secret Santa match on the website once you start the draw.
+          </p>
+        `,
+        buttonLabel: "Open Room on Secret Giftie",
+        buttonUrl: roomUrl,
+        footerText:
+          "Sign in with the same Google account to manage your room and view your Secret Santa.",
+      }),
+      text: `Hi ${input.hostName || "Friend"},\n\nYour Secret Santa room "${input.groupName}" (invite code: ${input.inviteCode}) has been created on Secret Giftie. You can manage your room and view your Secret Santa on the website:\n${roomUrl}\n`,
+    },
+  ]);
+}
+
+export async function notifyRoomUpdated(input: {
+  groupId: string;
+  groupName: string;
+  appOrigin: string;
+  budget: string;
+  exchangeDate: string | null;
+  budgetChanged: boolean;
+  dateChanged: boolean;
+  recipients: EmailRecipient[];
+}): Promise<EmailNotificationSummary> {
+  const validRecipients = input.recipients.filter((r) => Boolean(r.email?.trim()));
+  const cleanOrigin = input.appOrigin.replace(/\/+$/, "");
+  const roomUrl = `${cleanOrigin}/groups/${input.groupId}`;
+  const safeGroupName = escapeHtml(input.groupName);
+
+  const changes: string[] = [];
+  if (input.budgetChanged) {
+    changes.push(
+      input.budget
+        ? `Gift budget updated to ${input.budget}`
+        : "Gift budget was cleared"
+    );
+  }
+  if (input.dateChanged) {
+    changes.push(
+      input.exchangeDate
+        ? `Exchange date updated to ${input.exchangeDate}`
+        : "Exchange date was cleared"
+    );
+  }
+  const changeSummary = changes.join(" · ");
+
+  const messages: OutgoingEmail[] = validRecipients.map((recipient) => {
+    const safeName = escapeHtml(recipient.displayName || "Friend");
+    return {
+      kind: "room_updated",
+      groupId: input.groupId,
+      toEmail: recipient.email,
+      subject: `Room details updated for ${input.groupName}`,
+      roomUrl,
+      html: buildFestiveEmailHtml({
+        title: "Secret Santa Details Updated",
+        bodyHtml: `
+          <p style="line-height:1.6; margin:0 0 12px;">Hi ${safeName},</p>
+          <p style="line-height:1.6; margin:0 0 12px;">
+            The host updated the details for <strong>${safeGroupName}</strong>:
+          </p>
+          <p style="line-height:1.6; margin:0 0 18px; color:#fcd34d; font-weight:600;">
+            ${escapeHtml(changeSummary)}
+          </p>
+        `,
+        buttonLabel: "View Room on Secret Giftie",
+        buttonUrl: roomUrl,
+        footerText:
+          "Open the website to check your Secret Santa room and wishlist.",
+      }),
+      text: `Hi ${recipient.displayName || "Friend"},\n\nThe host updated "${input.groupName}": ${changeSummary}.\n\nOpen the room on Secret Giftie:\n${roomUrl}\n`,
+    };
+  });
+
+  return dispatchEmailBatch(messages);
+}
+
+export async function notifyRoomDeleted(input: {
+  groupId: string;
+  groupName: string;
+  appOrigin: string;
+  recipients: EmailRecipient[];
+}): Promise<EmailNotificationSummary> {
+  const validRecipients = input.recipients.filter((r) => Boolean(r.email?.trim()));
+  const cleanOrigin = input.appOrigin.replace(/\/+$/, "");
+  const homeUrl = `${cleanOrigin}/`;
+  const safeGroupName = escapeHtml(input.groupName);
+
+  const messages: OutgoingEmail[] = validRecipients.map((recipient) => {
+    const safeName = escapeHtml(recipient.displayName || "Friend");
+    return {
+      kind: "room_deleted",
+      groupId: input.groupId,
+      toEmail: recipient.email,
+      subject: `Secret Santa room "${input.groupName}" was deleted`,
+      roomUrl: homeUrl,
+      html: buildFestiveEmailHtml({
+        title: "Secret Santa Room Deleted",
+        bodyHtml: `
+          <p style="line-height:1.6; margin:0 0 12px;">Hi ${safeName},</p>
+          <p style="line-height:1.6; margin:0 0 18px;">
+            The host has deleted the Secret Santa room <strong>${safeGroupName}</strong>. All member details and pairings for this room have been removed.
+          </p>
+        `,
+        buttonLabel: "Go to Secret Giftie",
+        buttonUrl: homeUrl,
+        footerText:
+          "You can join another room or create your own Secret Santa group anytime.",
+      }),
+      text: `Hi ${recipient.displayName || "Friend"},\n\nThe host has deleted the Secret Santa room "${input.groupName}". All room records have been removed.\n\nVisit Secret Giftie:\n${homeUrl}\n`,
+    };
+  });
+
+  return dispatchEmailBatch(messages);
+}
+
 export async function notifyGameStarted(input: {
   groupId: string;
   groupName: string;
@@ -133,24 +305,20 @@ export async function notifyGameStarted(input: {
       toEmail: recipient.email,
       subject: `Secret Santa has started for ${input.groupName}!`,
       roomUrl,
-      html: `
-        <div style="font-family: system-ui, -apple-system, sans-serif; background:#091e16; color:#fcf9f2; padding:24px; border-radius:16px; max-width:520px; margin:0 auto;">
-          <h1 style="color:#fcd34d; font-size:22px; margin:0 0 12px;">Secret Santa Has Started!</h1>
+      html: buildFestiveEmailHtml({
+        title: "Secret Santa Has Started!",
+        bodyHtml: `
           <p style="line-height:1.6; margin:0 0 12px;">Hi ${safeName},</p>
           <p style="line-height:1.6; margin:0 0 18px;">
             The host has started the Secret Santa draw for <strong>${safeGroupName}</strong>.
             Your assigned recipient is ready on the website.
           </p>
-          <p style="margin:0 0 20px;">
-            <a href="${roomUrl}" style="display:inline-block; background:#b91c1c; color:#ffffff; text-decoration:none; font-weight:700; padding:12px 20px; border-radius:10px;">
-              Open Secret Giftie &amp; Unwrap Match
-            </a>
-          </p>
-          <p style="font-size:12px; color:#fde68a; opacity:0.8; margin:0;">
-            Sign in with the same Google account you used to join the room.
-          </p>
-        </div>
-      `,
+        `,
+        buttonLabel: "Open Secret Giftie & Unwrap Match",
+        buttonUrl: roomUrl,
+        footerText:
+          "Sign in with the same Google account you used to join the room.",
+      }),
       text: `Hi ${recipient.displayName || "Friend"},\n\nThe host has started Secret Santa for "${input.groupName}". Kindly check the website and sign in with your Google account to view your match:\n${roomUrl}\n`,
     };
   });
@@ -179,22 +347,18 @@ export async function notifyWishlistUpdated(input: {
       toEmail: input.santaEmail,
       subject: `Wishlist updated in ${input.groupName}`,
       roomUrl,
-      html: `
-        <div style="font-family: system-ui, -apple-system, sans-serif; background:#091e16; color:#fcf9f2; padding:24px; border-radius:16px; max-width:520px; margin:0 auto;">
-          <h1 style="color:#fcd34d; font-size:22px; margin:0 0 12px;">Wishlist Updated!</h1>
+      html: buildFestiveEmailHtml({
+        title: "Wishlist Updated!",
+        bodyHtml: `
           <p style="line-height:1.6; margin:0 0 18px;">
             Your Secret Santa person in <strong>${safeGroupName}</strong> has changed their wishlist. Go check it out on Secret Giftie!
           </p>
-          <p style="margin:0 0 20px;">
-            <a href="${roomUrl}" style="display:inline-block; background:#b91c1c; color:#ffffff; text-decoration:none; font-weight:700; padding:12px 20px; border-radius:10px;">
-              Check Updated Wishlist on Secret Giftie
-            </a>
-          </p>
-          <p style="font-size:12px; color:#fde68a; opacity:0.8; margin:0;">
-            Open the link above and click Show My Match to view their updated gift hint.
-          </p>
-        </div>
-      `,
+        `,
+        buttonLabel: "Check Updated Wishlist on Secret Giftie",
+        buttonUrl: roomUrl,
+        footerText:
+          "Open the link above and click Show My Match to view their updated gift hint.",
+      }),
       text: `Your Secret Santa person in "${input.groupName}" has changed their wishlist, go check it out on Secret Giftie:\n${roomUrl}\n`,
     },
   ]);

@@ -124,7 +124,15 @@ async function runTests() {
   });
   assert.equal(createRes.status, 201);
   const group = createRes.json.group;
-  console.log("PASS 3: Group creation validation & XSS-safe storage verified.");
+
+  const outboxAfterCreate = await apiRequest("/api/sandbox/outbox");
+  const createdEmails = outboxAfterCreate.json.emails.filter(
+    (e) => e.kind === "room_created" && e.groupId === group.id
+  );
+  assert.equal(createdEmails.length, 1);
+  assert.equal(createdEmails[0].toEmail, "qa.host@gmail.com");
+  assert.ok(createdEmails[0].text.includes(`/groups/${group.id}`));
+  console.log("PASS 3: Group creation validation, room_created email, and XSS-safe storage verified.");
 
   // 6. Cannot start with only 1 member
   const singleStart = await apiRequest(`/api/groups/${group.id}/start`, {
@@ -372,7 +380,38 @@ async function runTests() {
   assert.ok(revealRes.json.revealedAt);
   console.log("PASS 8: Security headers, RSC leak checks, forged-ID IDOR, and match reveal verified.");
 
-  // 16. Post-start leave blocked (409) + host-only delete group check
+  // 16. Host-only budget/date update + email notifications, post-start leave block (409), host-only delete + room_deleted emails
+  const nonHostPatch = await apiRequest(`/api/groups/${group.id}`, {
+    method: "PATCH",
+    cookie: alice.cookie,
+    body: { budget: "₹9999" },
+  });
+  assert.equal(nonHostPatch.status, 403);
+
+  const hostPatch = await apiRequest(`/api/groups/${group.id}`, {
+    method: "PATCH",
+    cookie: host.cookie,
+    body: { budget: "₹1000", exchangeDate: "2026-12-25" },
+  });
+  assert.equal(hostPatch.status, 200);
+  assert.equal(hostPatch.json.group.budget, "₹1000");
+  assert.equal(hostPatch.json.group.exchange_date, "2026-12-25");
+  assert.equal(hostPatch.json.emailNotifications.sent, 4);
+
+  const unchangedPatch = await apiRequest(`/api/groups/${group.id}`, {
+    method: "PATCH",
+    cookie: host.cookie,
+    body: { budget: "₹1000", exchangeDate: "2026-12-25" },
+  });
+  assert.equal(unchangedPatch.status, 200);
+  assert.equal(unchangedPatch.json.emailNotifications.sent, 0);
+
+  const outboxAfterPatch = await apiRequest("/api/sandbox/outbox");
+  const updatedEmails = outboxAfterPatch.json.emails.filter(
+    (e) => e.kind === "room_updated" && e.groupId === group.id
+  );
+  assert.equal(updatedEmails.length, 4);
+
   const lateLeave = await apiRequest(`/api/groups/${group.id}/join`, {
     method: "DELETE",
     cookie: alice.cookie,
@@ -390,12 +429,19 @@ async function runTests() {
     cookie: host.cookie,
   });
   assert.equal(hostDelete.status, 200);
+  assert.equal(hostDelete.json.emailNotifications.sent, 4);
+
+  const outboxAfterDelete = await apiRequest("/api/sandbox/outbox");
+  const deletedEmails = outboxAfterDelete.json.emails.filter(
+    (e) => e.kind === "room_deleted" && e.groupId === group.id
+  );
+  assert.equal(deletedEmails.length, 4);
 
   const afterDeletePage = await apiRequest(`/groups/${group.id}`, {
     cookie: host.cookie,
   });
   assert.ok(afterDeletePage.text.includes("Group Not Found"));
-  console.log("PASS 9: Host-only group deletion verified.");
+  console.log("PASS 9: Budget/date update emails, post-start leave block, and host delete emails verified.");
 }
 
 runTests()
