@@ -1,3 +1,4 @@
+import nodemailer from "nodemailer";
 import {
   appendSandboxEmails,
   isSandboxMode,
@@ -80,6 +81,54 @@ async function dispatchEmailBatch(
       configured: true,
       sent: messages.length,
       failed: 0,
+      skipped: 0,
+    };
+  }
+
+  const gmailUser = process.env.GMAIL_USER?.trim();
+  const gmailPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "").trim();
+
+  if (gmailUser && gmailPass) {
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: gmailUser,
+        pass: gmailPass,
+      },
+    });
+
+    const fromHeader =
+      process.env.GMAIL_FROM_NAME?.trim()
+        ? `"${process.env.GMAIL_FROM_NAME.trim()}" <${gmailUser}>`
+        : `"Secret Giftie" <${gmailUser}>`;
+
+    const results = await Promise.allSettled(
+      messages.map(async (message) => {
+        await transporter.sendMail({
+          from: fromHeader,
+          to: message.toEmail,
+          subject: message.subject,
+          html: message.html,
+          text: message.text,
+        });
+      })
+    );
+
+    let sent = 0;
+    let failed = 0;
+    for (const res of results) {
+      if (res.status === "fulfilled") {
+        sent++;
+      } else {
+        failed++;
+        console.error("Failed to send Secret Giftie Gmail:", res.reason);
+      }
+    }
+
+    return {
+      configured: true,
+      sent,
+      failed,
       skipped: 0,
     };
   }

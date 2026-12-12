@@ -1355,7 +1355,10 @@ export async function updateGroupDetailsByHost(input: {
   }
 
   let emailNotifications: EmailNotificationSummary = {
-    configured: Boolean(process.env.RESEND_API_KEY?.trim()),
+    configured:
+      Boolean(
+        process.env.GMAIL_USER?.trim() && process.env.GMAIL_APP_PASSWORD?.trim()
+      ) || Boolean(process.env.RESEND_API_KEY?.trim()),
     sent: 0,
     failed: 0,
     skipped: 0,
