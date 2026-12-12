@@ -91,6 +91,9 @@ async function dispatchEmailBatch(
   if (gmailUser && gmailPass) {
     const transporter = nodemailer.createTransport({
       service: "gmail",
+      pool: true,
+      maxConnections: 1,
+      maxMessages: 100,
       auth: {
         user: gmailUser,
         pass: gmailPass,
@@ -102,27 +105,30 @@ async function dispatchEmailBatch(
         ? `"${process.env.GMAIL_FROM_NAME.trim()}" <${gmailUser}>`
         : `"Secret Giftie" <${gmailUser}>`;
 
-    const results = await Promise.allSettled(
-      messages.map(async (message) => {
-        await transporter.sendMail({
-          from: fromHeader,
-          to: message.toEmail,
-          subject: message.subject,
-          html: message.html,
-          text: message.text,
-        });
-      })
-    );
-
     let sent = 0;
     let failed = 0;
-    for (const res of results) {
-      if (res.status === "fulfilled") {
-        sent++;
-      } else {
-        failed++;
-        console.error("Failed to send Secret Giftie Gmail:", res.reason);
+
+    try {
+      for (const message of messages) {
+        try {
+          await transporter.sendMail({
+            from: fromHeader,
+            to: message.toEmail,
+            subject: message.subject,
+            html: message.html,
+            text: message.text,
+          });
+          sent++;
+        } catch (err) {
+          failed++;
+          console.error(
+            `Failed to send Secret Giftie Gmail (${message.kind}) to ${message.toEmail}:`,
+            err
+          );
+        }
       }
+    } finally {
+      transporter.close();
     }
 
     return {
