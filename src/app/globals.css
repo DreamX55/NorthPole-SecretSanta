@@ -209,4 +209,290 @@ dialog::backdrop {
     animation-timing-function: ease-in-out;
     animation-iteration-count: infinite;
   }
+
+  .snow-band {
+    transform-box: fill-box;
+    transform-origin: 55% 20%;
+    animation-duration: 32s;
+    animation-iteration-count: infinite;
+  }
+
+  .snow-band-1 { animation-name: snow-band-1-cycle; }
+  .snow-band-2 { animation-name: snow-band-2-cycle; }
+  .snow-band-3 { animation-name: snow-band-3-cycle; }
+  .snow-band-4 { animation-name: snow-band-4-cycle; }
+  .snow-band-5 { animation-name: snow-band-5-cycle; }
+  .snow-band-6 { animation-name: snow-band-6-cycle; }
+  .snow-band-7 { animation-name: snow-band-7-cycle; }
+  .snow-band-8 { animation-name: snow-band-8-cycle; }
+  .snow-band-9 { animation-name: snow-band-9-cycle; }
+  .snow-band-10 { animation-name: snow-band-10-cycle; }
+
+  .snow-right-crest {
+    transform-box: fill-box;
+    transform-origin: 0% 0%;
+    animation: snow-right-cycle 32s infinite;
+  }
+
+  .snow-avalanche-chunk-1 {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: snow-chunk-drop-1 32s infinite;
+  }
+
+  .snow-avalanche-chunk-2 {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: snow-chunk-drop-2 32s infinite;
+  }
+
+  .snow-avalanche-chunk-3 {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: snow-chunk-drop-3 32s infinite;
+  }
+
+  .snow-landing-plume {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: snow-plume-poof 32s infinite;
+  }
+
+  .chimney-smoke-1 {
+    animation: chimney-drift 5.5s ease-out infinite;
+  }
+
+  .chimney-smoke-2 {
+    animation: chimney-drift 5.5s ease-out 2.6s infinite;
+  }
+}
+
+.snow-avalanche-chunk-1,
+.snow-avalanche-chunk-2,
+.snow-avalanche-chunk-3,
+.snow-landing-plume {
+  opacity: 0;
+}
+
+/* 32s cycle: 0–78% (25s) 10-layer subtle buildup, 78–98% (~6.4s) weighted gravity slide */
+@keyframes snow-band-1-cycle {
+  0% { opacity: 0; transform: translate3d(0, -2px, 0) scale(0.92, 0.2); animation-timing-function: ease-out; }
+  10% { opacity: 0.92; transform: translate3d(0, 0, 0) scale(1, 1); animation-timing-function: ease-in-out; }
+  82.5% { opacity: 0.95; transform: translate3d(0, 0, 0) scale(1.01, 1.03); animation-timing-function: cubic-bezier(0.35, 0, 0.72, 0.22); }
+  87% { opacity: 0.94; transform: translate3d(-4px, 5px, 0) scale(1.01, 1.04); animation-timing-function: cubic-bezier(0.62, 0.04, 0.95, 0.36); }
+  96.5% { opacity: 0.16; transform: translate3d(-46px, 84px, 0) rotate(-14deg) scale(0.75, 0.65); }
+  98.5%, 100% { opacity: 0; transform: translate3d(-52px, 96px, 0) rotate(-18deg) scale(0.5); }
+}
+
+@keyframes snow-band-2-cycle {
+  0%, 7% { opacity: 0; transform: translate3d(1px, -2px, 0) scale(0.92, 0.2); animation-timing-function: ease-out; }
+  18% { opacity: 0.92; transform: translate3d(0, 0, 0) scale(1, 1); animation-timing-function: ease-in-out; }
+  82% { opacity: 0.95; transform: translate3d(0, 0, 0) scale(1.01, 1.03); animation-timing-function: cubic-bezier(0.35, 0, 0.72, 0.22); }
+  86.5% { opacity: 0.94; transform: translate3d(-4px, 5px, 0) scale(1.01, 1.04); animation-timing-function: cubic-bezier(0.62, 0.04, 0.95, 0.36); }
+  96% { opacity: 0.16; transform: translate3d(-45px, 82px, 0) rotate(-14deg) scale(0.75, 0.65); }
+  98%, 100% { opacity: 0; transform: translate3d(-50px, 94px, 0) rotate(-18deg) scale(0.5); }
+}
+
+@keyframes snow-band-3-cycle {
+  0%, 15% { opacity: 0; transform: translate3d(1px, -2px, 0) scale(0.92, 0.2); animation-timing-function: ease-out; }
+  26% { opacity: 0.92; transform: translate3d(0, 0, 0) scale(1, 1); animation-timing-function: ease-in-out; }
+  81.5% { opacity: 0.95; transform: translate3d(0, 0, 0) scale(1.01, 1.03); animation-timing-function: cubic-bezier(0.35, 0, 0.72, 0.22); }
+  86% { opacity: 0.94; transform: translate3d(-4px, 6px, 0) scale(1.01, 1.04); animation-timing-function: cubic-bezier(0.62, 0.04, 0.95, 0.36); }
+  95.5% { opacity: 0.16; transform: translate3d(-44px, 80px, 0) rotate(-15deg) scale(0.74, 0.64); }
+  97.5%, 100% { opacity: 0; transform: translate3d(-49px, 92px, 0) rotate(-18deg) scale(0.5); }
+}
+
+@keyframes snow-band-4-cycle {
+  0%, 23% { opacity: 0; transform: translate3d(2px, -2px, 0) scale(0.92, 0.2); animation-timing-function: ease-out; }
+  34% { opacity: 0.93; transform: translate3d(0, 0, 0) scale(1, 1); animation-timing-function: ease-in-out; }
+  81% { opacity: 0.95; transform: translate3d(0, 0, 0) scale(1.02, 1.03); animation-timing-function: cubic-bezier(0.35, 0, 0.72, 0.22); }
+  85.5% { opacity: 0.94; transform: translate3d(-5px, 6px, 0) scale(1.02, 1.04); animation-timing-function: cubic-bezier(0.62, 0.04, 0.95, 0.36); }
+  95% { opacity: 0.16; transform: translate3d(-43px, 78px, 0) rotate(-15deg) scale(0.74, 0.64); }
+  97%, 100% { opacity: 0; transform: translate3d(-48px, 90px, 0) rotate(-19deg) scale(0.5); }
+}
+
+@keyframes snow-band-5-cycle {
+  0%, 31% { opacity: 0; transform: translate3d(2px, -2px, 0) scale(0.92, 0.2); animation-timing-function: ease-out; }
+  42% { opacity: 0.93; transform: translate3d(0, 0, 0) scale(1, 1); animation-timing-function: ease-in-out; }
+  80.5% { opacity: 0.96; transform: translate3d(0, 1px, 0) scale(1.02, 1.04); animation-timing-function: cubic-bezier(0.35, 0, 0.72, 0.22); }
+  85% { opacity: 0.94; transform: translate3d(-5px, 6px, 0) scale(1.02, 1.05); animation-timing-function: cubic-bezier(0.62, 0.04, 0.95, 0.36); }
+  94.5% { opacity: 0.16; transform: translate3d(-42px, 76px, 0) rotate(-15deg) scale(0.73, 0.63); }
+  96.5%, 100% { opacity: 0; transform: translate3d(-47px, 88px, 0) rotate(-19deg) scale(0.48); }
+}
+
+@keyframes snow-band-6-cycle {
+  0%, 39% { opacity: 0; transform: translate3d(2px, -3px, 0) scale(0.92, 0.2); animation-timing-function: ease-out; }
+  50% { opacity: 0.94; transform: translate3d(0, 0, 0) scale(1, 1); animation-timing-function: ease-in-out; }
+  80% { opacity: 0.96; transform: translate3d(0, 1px, 0) scale(1.02, 1.04); animation-timing-function: cubic-bezier(0.35, 0, 0.72, 0.22); }
+  84.5% { opacity: 0.95; transform: translate3d(-5px, 7px, 0) scale(1.02, 1.05); animation-timing-function: cubic-bezier(0.62, 0.04, 0.95, 0.36); }
+  94% { opacity: 0.15; transform: translate3d(-40px, 73px, 0) rotate(-16deg) scale(0.72, 0.62); }
+  96%, 100% { opacity: 0; transform: translate3d(-45px, 85px, 0) rotate(-20deg) scale(0.48); }
+}
+
+@keyframes snow-band-7-cycle {
+  0%, 47% { opacity: 0; transform: translate3d(2px, -3px, 0) scale(0.92, 0.2); animation-timing-function: ease-out; }
+  58% { opacity: 0.94; transform: translate3d(0, 0, 0) scale(1, 1); animation-timing-function: ease-in-out; }
+  79.5% { opacity: 0.96; transform: translate3d(0, 1px, 0) scale(1.02, 1.05); animation-timing-function: cubic-bezier(0.35, 0, 0.72, 0.22); }
+  84% { opacity: 0.95; transform: translate3d(-5px, 7px, 0) scale(1.03, 1.06); animation-timing-function: cubic-bezier(0.64, 0.04, 0.95, 0.36); }
+  93.5% { opacity: 0.15; transform: translate3d(-39px, 70px, 0) rotate(-16deg) scale(0.72, 0.62); }
+  95.5%, 100% { opacity: 0; transform: translate3d(-44px, 82px, 0) rotate(-20deg) scale(0.46); }
+}
+
+@keyframes snow-band-8-cycle {
+  0%, 55% { opacity: 0; transform: translate3d(3px, -3px, 0) scale(0.92, 0.2); animation-timing-function: ease-out; }
+  66% { opacity: 0.95; transform: translate3d(0, 0, 0) scale(1, 1); animation-timing-function: ease-in-out; }
+  79% { opacity: 0.97; transform: translate3d(0, 1px, 0) scale(1.03, 1.05); animation-timing-function: cubic-bezier(0.35, 0, 0.72, 0.22); }
+  83.5% { opacity: 0.95; transform: translate3d(-6px, 8px, 0) scale(1.03, 1.07); animation-timing-function: cubic-bezier(0.64, 0.04, 0.96, 0.38); }
+  93% { opacity: 0.14; transform: translate3d(-37px, 68px, 0) rotate(-17deg) scale(0.7, 0.6); }
+  95%, 100% { opacity: 0; transform: translate3d(-42px, 79px, 0) rotate(-21deg) scale(0.45); }
+}
+
+@keyframes snow-band-9-cycle {
+  0%, 63% { opacity: 0; transform: translate3d(3px, -3px, 0) scale(0.92, 0.2); animation-timing-function: ease-out; }
+  73% { opacity: 0.96; transform: translate3d(0, 0, 0) scale(1, 1); animation-timing-function: ease-in-out; }
+  78.5% { opacity: 0.97; transform: translate3d(0, 1px, 0) scale(1.03, 1.06); animation-timing-function: cubic-bezier(0.35, 0, 0.72, 0.22); }
+  83% { opacity: 0.96; transform: translate3d(-6px, 8px, 0) scale(1.03, 1.08); animation-timing-function: cubic-bezier(0.65, 0.05, 0.96, 0.38); }
+  92.5% { opacity: 0.14; transform: translate3d(-35px, 65px, 0) rotate(-17deg) scale(0.7, 0.6); }
+  94.5%, 100% { opacity: 0; transform: translate3d(-40px, 76px, 0) rotate(-21deg) scale(0.45); }
+}
+
+@keyframes snow-band-10-cycle {
+  0%, 70% { opacity: 0; transform: translate3d(3px, -4px, 0) scale(0.92, 0.2); animation-timing-function: ease-out; }
+  78% { opacity: 0.98; transform: translate3d(0, 1px, 0) scale(1.03, 1.06); animation-timing-function: cubic-bezier(0.35, 0, 0.72, 0.22); }
+  82.5% { opacity: 0.96; transform: translate3d(-6px, 9px, 0) scale(1.04, 1.09); animation-timing-function: cubic-bezier(0.65, 0.05, 0.96, 0.38); }
+  92% { opacity: 0.14; transform: translate3d(-34px, 62px, 0) rotate(-18deg) scale(0.68, 0.58); }
+  94%, 100% { opacity: 0; transform: translate3d(-38px, 74px, 0) rotate(-22deg) scale(0.44); }
+}
+
+/* Companion snow cap on right-front overhang */
+@keyframes snow-right-cycle {
+  0%,
+  12% {
+    opacity: 0;
+    transform: translate3d(0, -2px, 0) scaleY(0.15);
+    animation-timing-function: ease-out;
+  }
+  78% {
+    opacity: 0.92;
+    transform: translate3d(0, 0, 0) scaleY(1);
+    animation-timing-function: cubic-bezier(0.35, 0, 0.75, 0.25);
+  }
+  84% {
+    opacity: 0.94;
+    transform: translate3d(3px, 5px, 0) scaleY(1.04);
+    animation-timing-function: cubic-bezier(0.65, 0.04, 0.96, 0.38);
+  }
+  95.5% {
+    opacity: 0;
+    transform: translate3d(34px, 58px, 0) rotate(16deg) scaleY(0.55);
+  }
+  96.5%,
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -2px, 0) scaleY(0.15);
+  }
+}
+
+/* Tumbling weighted snow chunks breaking off during the ~6s fall */
+@keyframes snow-chunk-drop-1 {
+  0%,
+  82% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4);
+  }
+  84.5% {
+    opacity: 0.92;
+    transform: translate3d(-4px, 6px, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.55, 0.04, 0.95, 0.38);
+  }
+  94% {
+    opacity: 0.65;
+    transform: translate3d(-24px, 54px, 0) rotate(-28deg) scale(0.95);
+  }
+  97.5%,
+  100% {
+    opacity: 0;
+    transform: translate3d(-30px, 66px, 0) rotate(-40deg) scale(0.5);
+  }
+}
+
+@keyframes snow-chunk-drop-2 {
+  0%,
+  84% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.45);
+  }
+  86.5% {
+    opacity: 0.95;
+    transform: translate3d(-5px, 8px, 0) scale(1.05);
+    animation-timing-function: cubic-bezier(0.58, 0.05, 0.95, 0.38);
+  }
+  95.5% {
+    opacity: 0.6;
+    transform: translate3d(-28px, 58px, 0) rotate(-22deg) scale(0.92);
+  }
+  98.5%,
+  100% {
+    opacity: 0;
+    transform: translate3d(-34px, 70px, 0) rotate(-32deg) scale(0.45);
+  }
+}
+
+@keyframes snow-chunk-drop-3 {
+  0%,
+  86% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.45);
+  }
+  88.5% {
+    opacity: 0.9;
+    transform: translate3d(-6px, 8px, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.6, 0.05, 0.95, 0.38);
+  }
+  96.5% {
+    opacity: 0.52;
+    transform: translate3d(-30px, 56px, 0) rotate(-26deg) scale(0.85);
+  }
+  99.5%,
+  100% {
+    opacity: 0;
+    transform: translate3d(-36px, 68px, 0) rotate(-38deg) scale(0.4);
+  }
+}
+
+/* Soft powder cloud puffing up as the snow lands on the meadow */
+@keyframes snow-plume-poof {
+  0%,
+  89% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.45);
+  }
+  93.5% {
+    opacity: 0.85;
+    transform: translate3d(-6px, 0, 0) scale(1);
+    animation-timing-function: ease-out;
+  }
+  99.5%,
+  100% {
+    opacity: 0;
+    transform: translate3d(-14px, -12px, 0) scale(1.45);
+  }
+}
+
+@keyframes chimney-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.6);
+  }
+  25% {
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(18px, -34px, 0) scale(1.7);
+  }
 }

@@ -19,6 +19,7 @@ export async function PATCH(
   let body: {
     budget?: string;
     exchangeDate?: string | null;
+    wishlistDeadline?: string | null;
     description?: string;
   };
   try {
@@ -35,6 +36,19 @@ export async function PATCH(
     );
   }
 
+  const wishlistDeadline =
+    body.wishlistDeadline === undefined
+      ? undefined
+      : body.wishlistDeadline
+        ? body.wishlistDeadline.trim()
+        : null;
+  if (wishlistDeadline && !/^\d{4}-\d{2}-\d{2}$/.test(wishlistDeadline)) {
+    return NextResponse.json(
+      { error: "Wishlist deadline must use YYYY-MM-DD format." },
+      { status: 400 }
+    );
+  }
+
   const appOrigin =
     process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
 
@@ -44,6 +58,7 @@ export async function PATCH(
       hostId: user.id,
       budget: body.budget ?? "",
       exchangeDate,
+      wishlistDeadline,
       description: body.description,
       appOrigin,
     });

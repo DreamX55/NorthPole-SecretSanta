@@ -47,6 +47,7 @@ create table if not exists public.groups (
   host_id uuid not null references public.profiles (id) on delete cascade,
   budget text default '',
   exchange_date date,
+  wishlist_deadline date,
   status text not null default 'lobby' check (status in ('lobby', 'started')),
   created_at timestamptz not null default now(),
   started_at timestamptz

@@ -190,8 +190,10 @@ export async function notifyRoomUpdated(input: {
   appOrigin: string;
   budget: string;
   exchangeDate: string | null;
+  wishlistDeadline?: string | null;
   budgetChanged: boolean;
   dateChanged: boolean;
+  deadlineChanged?: boolean;
   recipients: EmailRecipient[];
 }): Promise<EmailNotificationSummary> {
   const validRecipients = input.recipients.filter((r) => Boolean(r.email?.trim()));
@@ -212,6 +214,13 @@ export async function notifyRoomUpdated(input: {
       input.exchangeDate
         ? `Exchange date updated to ${input.exchangeDate}`
         : "Exchange date was cleared"
+    );
+  }
+  if (input.deadlineChanged) {
+    changes.push(
+      input.wishlistDeadline
+        ? `Wishlist deadline updated to ${input.wishlistDeadline}`
+        : "Custom wishlist deadline was cleared"
     );
   }
   const changeSummary = changes.join(" · ");

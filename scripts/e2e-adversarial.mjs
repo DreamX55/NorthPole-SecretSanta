@@ -412,6 +412,24 @@ async function runTests() {
   );
   assert.equal(updatedEmails.length, 4);
 
+  // Setting a past wishlistDeadline locks wishlist edits after start (409)
+  const pastDeadlinePatch = await apiRequest(`/api/groups/${group.id}`, {
+    method: "PATCH",
+    cookie: host.cookie,
+    body: {
+      budget: "₹1000",
+      exchangeDate: "2026-12-25",
+      wishlistDeadline: "2020-01-01",
+    },
+  });
+  assert.equal(pastDeadlinePatch.status, 200);
+  const lockedWishlistEdit = await apiRequest(`/api/groups/${group.id}/join`, {
+    method: "POST",
+    cookie: alice.cookie,
+    body: { displayName: "QA Alice", wishlistNote: "Too late gift idea" },
+  });
+  assert.equal(lockedWishlistEdit.status, 409);
+
   const lateLeave = await apiRequest(`/api/groups/${group.id}/join`, {
     method: "DELETE",
     cookie: alice.cookie,

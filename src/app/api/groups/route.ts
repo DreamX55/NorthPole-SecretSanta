@@ -16,6 +16,7 @@ export async function POST(request: NextRequest) {
     description?: string;
     budget?: string;
     exchangeDate?: string;
+    wishlistDeadline?: string;
     hostDisplayName?: string;
     hostWishlist?: string;
   };
@@ -45,6 +46,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const wishlistDeadline = body.wishlistDeadline
+    ? body.wishlistDeadline.trim()
+    : undefined;
+  if (wishlistDeadline && !/^\d{4}-\d{2}-\d{2}$/.test(wishlistDeadline)) {
+    return NextResponse.json(
+      { error: "Wishlist deadline must use YYYY-MM-DD format." },
+      { status: 400 }
+    );
+  }
+
   const appOrigin =
     process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
 
@@ -55,6 +66,7 @@ export async function POST(request: NextRequest) {
       description: body.description,
       budget: body.budget,
       exchangeDate: body.exchangeDate,
+      wishlistDeadline,
       hostDisplayName,
       hostWishlist: body.hostWishlist,
       appOrigin,

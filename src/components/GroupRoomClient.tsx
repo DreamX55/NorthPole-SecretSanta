@@ -25,6 +25,7 @@ import type {
 import { CopyInviteCard } from "./CopyInviteCard";
 import { GiftRevealCard } from "./GiftRevealCard";
 import { WishlistBuilder } from "./WishlistBuilder";
+import { isWishlistLocked } from "@/lib/wishlist-deadline";
 
 interface GroupRoomClientProps {
   group: SecretSantaGroup;
@@ -68,6 +69,7 @@ export function GroupRoomClient({
   const [savingRoomDetails, setSavingRoomDetails] = useState(false);
   const [editBudget, setEditBudget] = useState(group.budget ?? "");
   const [editDate, setEditDate] = useState(group.exchange_date ?? "");
+  const [editDeadline, setEditDeadline] = useState(group.wishlist_deadline ?? "");
   const [editDescription, setEditDescription] = useState(group.description ?? "");
   const [refreshing, setRefreshing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -297,6 +299,7 @@ export function GroupRoomClient({
         body: JSON.stringify({
           budget: editBudget.trim(),
           exchangeDate: editDate || null,
+          wishlistDeadline: editDeadline || null,
           description: editDescription.trim(),
         }),
       });
@@ -356,6 +359,8 @@ export function GroupRoomClient({
   const memberNameById = new Map(
     members.map((m) => [m.user_id, m.display_name])
   );
+  const { locked: wishlistLocked, deadline: effectiveWishlistDeadline } =
+    isWishlistLocked(group.status, group.exchange_date, group.wishlist_deadline);
 
   return (
     <div className="space-y-6">
@@ -407,6 +412,12 @@ export function GroupRoomClient({
                   Exchange: {group.exchange_date}
                 </span>
               )}
+              {effectiveWishlistDeadline && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/25 px-3 py-1.5">
+                  <Calendar className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  Wishlist deadline: {effectiveWishlistDeadline}
+                </span>
+              )}
             </div>
           </div>
 
@@ -417,6 +428,7 @@ export function GroupRoomClient({
                 onClick={() => {
                   setEditBudget(group.budget ?? "");
                   setEditDate(group.exchange_date ?? "");
+                  setEditDeadline(group.wishlist_deadline ?? "");
                   setEditDescription(group.description ?? "");
                   editRoomDialogRef.current?.showModal();
                 }}
@@ -488,6 +500,25 @@ export function GroupRoomClient({
                   type="date"
                   value={editDate}
                   onChange={(e) => setEditDate(e.target.value)}
+                  className="mt-1.5 min-h-12 w-full rounded-xl border border-amber-300/30 bg-[#091e16] px-3.5 py-2 text-[#fcf9f2]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="edit-room-deadline"
+                  className="block text-sm font-semibold text-amber-100"
+                >
+                  Wishlist Lock Deadline (Optional)
+                </label>
+                <p className="mt-0.5 text-xs text-amber-100/70">
+                  Defaults to 7 days before the exchange date if left blank.
+                </p>
+                <input
+                  id="edit-room-deadline"
+                  type="date"
+                  value={editDeadline}
+                  onChange={(e) => setEditDeadline(e.target.value)}
                   className="mt-1.5 min-h-12 w-full rounded-xl border border-amber-300/30 bg-[#091e16] px-3.5 py-2 text-[#fcf9f2]"
                 />
               </div>
@@ -673,10 +704,21 @@ export function GroupRoomClient({
           </form>
 
           <div className="mt-5 border-t border-amber-300/15 pt-5">
+            {wishlistLocked ? (
+              <p className="mb-4 rounded-xl border border-amber-300/35 bg-amber-950/60 px-3.5 py-2.5 text-xs leading-relaxed text-amber-100">
+                Wishlist editing locked after <strong>{effectiveWishlistDeadline}</strong> so your Secret Santa has time to order your gift.
+              </p>
+            ) : (
+              effectiveWishlistDeadline && (
+                <p className="mb-3 text-xs text-amber-200/80">
+                  Editable through <strong>{effectiveWishlistDeadline}</strong>.
+                </p>
+              )
+            )}
             <WishlistBuilder
               initialRawWishlist={wishlistNote}
               onSaveSerialized={saveProfileAndWishlist}
-              disabled={savingWishlist}
+              disabled={savingWishlist || wishlistLocked}
             />
           </div>
         </section>

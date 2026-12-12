@@ -14,6 +14,7 @@ export function CreateGroupForm({ defaultDisplayName }: CreateGroupFormProps) {
   const [description, setDescription] = useState("");
   const [budget, setBudget] = useState("");
   const [exchangeDate, setExchangeDate] = useState("");
+  const [wishlistDeadline, setWishlistDeadline] = useState("");
   const [hostDisplayName, setHostDisplayName] = useState(defaultDisplayName);
   const [hostWishlist, setHostWishlist] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -43,6 +44,7 @@ export function CreateGroupForm({ defaultDisplayName }: CreateGroupFormProps) {
           description: description.trim(),
           budget: budget.trim(),
           exchangeDate: exchangeDate || undefined,
+          wishlistDeadline: wishlistDeadline || undefined,
           hostDisplayName: hostDisplayName.trim(),
           hostWishlist: hostWishlist.trim(),
         }),
@@ -148,6 +150,27 @@ export function CreateGroupForm({ defaultDisplayName }: CreateGroupFormProps) {
             className="mt-1.5 min-h-12 w-full rounded-xl border border-amber-300/30 bg-[#091e16] px-4 py-2.5 text-[#fcf9f2]"
           />
         </div>
+      </div>
+
+      <div>
+        <label
+          htmlFor="group-wishlist-deadline"
+          className="block text-sm font-semibold text-amber-100"
+        >
+          Wishlist Lock Deadline (Optional)
+        </label>
+        <p id="wishlist-deadline-hint" className="mt-0.5 text-xs text-amber-100/70">
+          Last day players can edit their wishlist after the draw. Defaults to 7 days before the exchange date if left blank.
+        </p>
+        <input
+          id="group-wishlist-deadline"
+          name="wishlistDeadline"
+          type="date"
+          value={wishlistDeadline}
+          onChange={(e) => setWishlistDeadline(e.target.value)}
+          aria-describedby="wishlist-deadline-hint"
+          className="mt-1.5 min-h-12 w-full rounded-xl border border-amber-300/30 bg-[#091e16] px-4 py-2.5 text-[#fcf9f2]"
+        />
       </div>
 
       <div className="border-t border-amber-300/20 pt-5">

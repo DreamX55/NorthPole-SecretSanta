@@ -9,6 +9,7 @@ import "./globals.css";
 import { getCurrentUser } from "@/lib/data-store";
 import { isSandboxMode } from "@/lib/sandbox/store";
 import { ChristmasTreeBackdrop } from "@/components/ChristmasTreeBackdrop";
+import { GingerbreadMeadowBackdrop } from "@/components/GingerbreadMeadowBackdrop";
 import { Navbar } from "@/components/Navbar";
 import { SandboxBanner } from "@/components/SandboxBanner";
 import { Snowfall } from "@/components/Snowfall";
@@ -75,6 +76,8 @@ export default async function RootLayout({
         </a>
 
         <Snowfall />
+
+        <GingerbreadMeadowBackdrop />
 
         <ChristmasTreeBackdrop />
 

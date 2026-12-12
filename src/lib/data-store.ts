@@ -6,6 +6,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { ensureUserProfile } from "@/lib/supabase/profile";
 import { generateInviteCode } from "@/lib/invite-code";
 import { generateSecretSantaPairs } from "@/lib/secret-santa";
+import { isWishlistLocked } from "@/lib/wishlist-deadline";
 import {
   notifyGameStarted,
   notifyRoomCreated,
@@ -136,6 +137,7 @@ export async function createGroupForUser(input: {
   description?: string;
   budget?: string;
   exchangeDate?: string;
+  wishlistDeadline?: string;
   hostDisplayName: string;
   hostWishlist?: string;
   appOrigin?: string;
@@ -162,6 +164,7 @@ export async function createGroupForUser(input: {
       host_id: input.user.id,
       budget: (input.budget ?? "").trim().slice(0, 60),
       exchange_date: input.exchangeDate || null,
+      wishlist_deadline: input.wishlistDeadline || null,
       status: "lobby",
       created_at: now,
       started_at: null,
@@ -220,6 +223,7 @@ export async function createGroupForUser(input: {
         host_id: authUser.id,
         budget: (input.budget ?? "").trim().slice(0, 60),
         exchange_date: input.exchangeDate || null,
+        wishlist_deadline: input.wishlistDeadline || null,
         status: "lobby",
       })
       .select("*")
@@ -533,6 +537,19 @@ export async function joinOrUpdateMember(input: {
     if (existing) {
       const wishlistChanged =
         group.status === "started" && existing.wishlist_note !== input.wishlistNote;
+      if (wishlistChanged) {
+        const lockState = isWishlistLocked(
+          group.status,
+          group.exchange_date,
+          group.wishlist_deadline
+        );
+        if (lockState.locked) {
+          throw new StoreError(
+            `The wishlist deadline (${lockState.deadline}) has passed so your Secret Santa can order your gift.`,
+            409
+          );
+        }
+      }
       existing.display_name = input.displayName;
       existing.wishlist_note = input.wishlistNote;
       writeSandboxDb(db);
@@ -590,7 +607,7 @@ export async function joinOrUpdateMember(input: {
     await Promise.all([
       admin
         .from("groups")
-        .select("id, name, status")
+        .select("id, name, status, exchange_date, wishlist_deadline")
         .eq("id", input.groupId)
         .single(),
       admin
@@ -616,6 +633,20 @@ export async function joinOrUpdateMember(input: {
     Boolean(existingMember) &&
     group.status === "started" &&
     (existingMember?.wishlist_note ?? "") !== input.wishlistNote;
+
+  if (wishlistChanged) {
+    const lockState = isWishlistLocked(
+      group.status,
+      group.exchange_date,
+      group.wishlist_deadline
+    );
+    if (lockState.locked) {
+      throw new StoreError(
+        `The wishlist deadline (${lockState.deadline}) has passed so your Secret Santa can order your gift.`,
+        409
+      );
+    }
+  }
 
   const { data: member, error: upsertError } = await admin
     .from("group_members")
@@ -1211,6 +1242,7 @@ export async function updateGroupDetailsByHost(input: {
   hostId: string;
   budget: string;
   exchangeDate: string | null;
+  wishlistDeadline?: string | null;
   description?: string;
   appOrigin: string;
 }): Promise<{
@@ -1219,6 +1251,10 @@ export async function updateGroupDetailsByHost(input: {
 }> {
   const nextBudget = input.budget.trim().slice(0, 60);
   const nextDate = input.exchangeDate ? input.exchangeDate : null;
+  const nextDeadline =
+    input.wishlistDeadline !== undefined
+      ? input.wishlistDeadline || null
+      : undefined;
 
   if (isSandboxMode()) {
     const db = readSandboxDb();
@@ -1230,9 +1266,13 @@ export async function updateGroupDetailsByHost(input: {
 
     const budgetChanged = (group.budget ?? "") !== nextBudget;
     const dateChanged = (group.exchange_date ?? null) !== nextDate;
+    const resolvedDeadline =
+      nextDeadline !== undefined ? nextDeadline : (group.wishlist_deadline ?? null);
+    const deadlineChanged = (group.wishlist_deadline ?? null) !== resolvedDeadline;
 
     group.budget = nextBudget;
     group.exchange_date = nextDate;
+    group.wishlist_deadline = resolvedDeadline;
     if (input.description !== undefined) {
       group.description = input.description.trim().slice(0, 300);
     }
@@ -1245,7 +1285,7 @@ export async function updateGroupDetailsByHost(input: {
       skipped: 0,
     };
 
-    if (budgetChanged || dateChanged) {
+    if (budgetChanged || dateChanged || deadlineChanged) {
       const recipients: EmailRecipient[] = db.group_members
         .filter((m) => m.group_id === input.groupId)
         .map((m) => {
@@ -1262,8 +1302,10 @@ export async function updateGroupDetailsByHost(input: {
         appOrigin: input.appOrigin,
         budget: nextBudget,
         exchangeDate: nextDate,
+        wishlistDeadline: resolvedDeadline,
         budgetChanged,
         dateChanged,
+        deadlineChanged,
         recipients,
       });
     }
@@ -1285,6 +1327,12 @@ export async function updateGroupDetailsByHost(input: {
 
   const budgetChanged = (existing.budget ?? "") !== nextBudget;
   const dateChanged = (existing.exchange_date ?? null) !== nextDate;
+  const resolvedDeadline =
+    nextDeadline !== undefined
+      ? nextDeadline
+      : (existing.wishlist_deadline ?? null);
+  const deadlineChanged =
+    (existing.wishlist_deadline ?? null) !== resolvedDeadline;
   const nextDescription =
     input.description !== undefined
       ? input.description.trim().slice(0, 300)
@@ -1295,6 +1343,7 @@ export async function updateGroupDetailsByHost(input: {
     .update({
       budget: nextBudget,
       exchange_date: nextDate,
+      wishlist_deadline: resolvedDeadline,
       description: nextDescription,
     })
     .eq("id", input.groupId)
@@ -1312,7 +1361,7 @@ export async function updateGroupDetailsByHost(input: {
     skipped: 0,
   };
 
-  if (budgetChanged || dateChanged) {
+  if (budgetChanged || dateChanged || deadlineChanged) {
     const recipients = await loadSupabaseGroupRecipients(admin, input.groupId);
     emailNotifications = await notifyRoomUpdated({
       groupId: updated.id,
@@ -1320,8 +1369,10 @@ export async function updateGroupDetailsByHost(input: {
       appOrigin: input.appOrigin,
       budget: nextBudget,
       exchangeDate: nextDate,
+      wishlistDeadline: resolvedDeadline,
       budgetChanged,
       dateChanged,
+      deadlineChanged,
       recipients,
     });
   }

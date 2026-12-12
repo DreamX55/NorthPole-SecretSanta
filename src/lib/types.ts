@@ -15,6 +15,7 @@ export interface SecretSantaGroup {
   host_id: string;
   budget: string;
   exchange_date: string | null;
+  wishlist_deadline?: string | null;
   status: GroupStatus;
   created_at: string;
   started_at: string | null;
